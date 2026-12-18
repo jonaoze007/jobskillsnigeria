@@ -8,7 +8,17 @@ const cors = require('cors');
 const nodemailer = require('nodemailer');
 
 const app = express();
-app.use(cors({ origin: ['http://localhost:3000', 'http://localhost:5173'] }));
+
+// FIXED: CORS - Was localhost only, now allows LIVE domains. Without this, live site cannot call backend.
+app.use(cors({
+  origin: [
+    'http://localhost:3000',
+    'http://localhost:5173',
+    'https://jobskillsnigeria.com',
+    'https://www.jobskillsnigeria.com',
+    'https://jobskillsnigeria.onrender.com'
+  ]
+}));
 app.use(express.json({ limit: '10mb' }));
 
 // SUPER ADMIN - REMAINS ME
@@ -32,9 +42,6 @@ transporter.verify((err, ok) => {
 });
 
 // Generic send function
-// senderName = name to show in inbox (e.g. Employer name)
-// replyTo = where Reply goes (Employer email for Invite/Reject, Candidate for Apply)
-// From display = Support@jobskillsnigeria.com, Auth = jonaoze@gmail.com (Gmail Send As alias)
 async function sendMail({ to, subject, html, text, replyTo, senderName }) {
   const mailOptions = {
     from: `"${senderName || SUPPORT_NAME}" <${SUPPORT_EMAIL}>`,
@@ -125,7 +132,6 @@ app.post('/api/apply', async (req, res) => {
       html: `<div style="font-family:Arial;max-width:600px"><h2 style="color:#0A1F44">New Application</h2><p><b>Candidate:</b> ${candidateName} (${candidateEmail})</p><p><b>Job:</b> ${jobTitle} at ${employerName}</p><p><b>Cover Letter:</b></p><p style="background:#F7F8FA;padding:14px;border-radius:8px;white-space:pre-line">${coverLetter}</p><p>Login to JobSkillsNigeria.com to view CV and Invite / Reject.</p></div>`,
       text: `New Application ${candidateName} for ${jobTitle}\n${coverLetter}`
     });
-    // Confirm to candidate
     await sendMail({
       to: candidateEmail,
       subject: `Application Sent - ${jobTitle}`,
@@ -136,11 +142,7 @@ app.post('/api/apply', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ success: false, error: e.message }); }
 });
 
-app.get('/', (req, res) => res.send('JobSkillsNigeria.com Backend Running ✅'));
-
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`🚀 JobSkillsNigeria.com Backend on http://localhost:${PORT}`));
-
+// 6. CONTACT - FIXED: Moved BEFORE app.listen (was after, could fail)
 app.post('/api/contact', async (req, res) => {
   const { name, email, message } = req.body;
   try {
@@ -157,3 +159,33 @@ app.post('/api/contact', async (req, res) => {
     res.json({ ok: false });
   }
 });
+
+// 7. REAL PAYSTACK VERIFY - NEW - Frontend calls this after payment
+app.get('/api/paystack/verify', async (req, res) => {
+  try {
+    const ref = req.query.reference;
+    if (!ref) return res.json({ success: false });
+    if (!process.env.PAYSTACK_SECRET_KEY) {
+      console.log('❌ PAYSTACK_SECRET_KEY not set in Render Environment');
+      return res.json({ success: false, error: 'Paystack secret not configured' });
+    }
+    const r = await fetch('https://api.paystack.co/transaction/verify/' + ref, {
+      headers: { Authorization: 'Bearer ' + process.env.PAYSTACK_SECRET_KEY }
+    });
+    const data = await r.json();
+    if (data?.data?.status === 'success') {
+      console.log('✅ Paystack verified:', ref, 'Amount:', data.data.amount);
+      return res.json({ success: true, amount: data.data.amount, email: data.data.customer?.email });
+    }
+    console.log('❌ Paystack verify failed:', ref, data?.data?.status);
+    return res.json({ success: false });
+  } catch (e) {
+    console.log('Paystack verify error:', e.message);
+    return res.json({ success: false });
+  }
+});
+
+app.get('/', (req, res) => res.send('JobSkillsNigeria.com Backend Running ✅'));
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`🚀 JobSkillsNigeria.com Backend on http://localhost:${PORT}`));
