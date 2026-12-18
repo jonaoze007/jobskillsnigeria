@@ -1,0 +1,92 @@
+/* ============================================ */
+/* JobSkillsNigeria.com - BRAND COLORS */
+/* Logo: Navy #0A1F44 | Gold #D4AF37 | Green #0E7A3E */
+/* Slogan: ...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today! */
+/* ============================================ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+:root{ --navy:#0A1F44; --gold:#D4AF37; --gold-dark:#B8962E; --green:#0E7A3E; --light:#F7F8FA; }
+.brand-slogan{font-size:11px;color:#0E7A3E;font-weight:600;font-style:italic;margin:2px 0 0;line-height:1.35;max-width:520px}
+.logo-tagline{font-size:12px;color:#0A1F44;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.badge-genuine{background:#0E7A3E;color:#fff;padding:4px 10px;border-radius:20px;font-size:13px;font-weight:700}
+.badge-gold{background:#D4AF37;color:#0A1F44;padding:4px 10px;border-radius:20px;font-size:13px;font-weight:700}
+.btn-green{background:#0E7A3E;color:#fff;border:none;padding:12px 20px;border-radius:4px;font-weight:700;cursor:pointer;font-size:18px}
+.btn-green:hover{background:#0A5E2F}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Inter',Arial,sans-serif;background:#F7F8FA;font-size:18px;line-height:1.6;color:#333}
+h1{font-size:44px;line-height:1.2;font-weight:900;color:#0A1F44}
+h2{font-size:32px;font-weight:800;color:#0A1F44}
+h3{font-size:24px;font-weight:700;color:#0A1F44}
+h4{font-size:20px;font-weight:700;color:#0A1F44}
+p,li,button,input,select,textarea{font-size:18px}
+a{color:#D4AF37}
+.top-strip{background:#0A1F44;color:#fff;padding:8px 5%;display:flex;gap:28px;justify-content:flex-end;font-size:14px;flex-wrap:wrap}
+.top-strip span{font-size:14px;opacity:.9}
+
+/* ===== HEADER - Logo + Name Aligned With Menu ===== */
+nav, .main-nav{background:#fff;color:#0A1F44;padding:12px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:20px;position:sticky;top:0;z-index:99;border-bottom:1px solid #E8E8E8;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.logo{font-size:26px;font-weight:900;display:flex;align-items:center;gap:14px;color:#0A1F44;text-decoration:none;flex-shrink:0}
+.logo span{color:#D4AF37}
+.logo-img{width:105px;height:105px;object-fit:contain;background:white;border-radius:8px;padding:2px;flex-shrink:0}
+.logo-text{display:flex;flex-direction:column;line-height:1.1}
+.logo-name{font-size:27px;font-weight:900;color:#0A1F44;letter-spacing:-0.5px;white-space:nowrap}
+.logo-name span{color:#D4AF37}
+.logo-tag{font-size:11px;letter-spacing:2px;font-weight:800;color:#0A1F44}
+.nav-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:1}
+.nav-links{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.nav-links a{color:#0A1F44;margin:0 8px;font-weight:600;text-decoration:none;font-size:17px;white-space:nowrap}
+.nav-links a:hover{color:#D4AF37}
+.nav-login-row button,.btn-gold{background:#D4AF37;color:#fff;border:none;padding:12px 20px;border-radius:4px;font-weight:700;cursor:pointer;font-size:18px}
+.btn-gold:hover{background:#B8962E}
+.btn-navy{background:#0A1F44;color:#fff;border:none;padding:12px 20px;border-radius:4px;font-weight:700;cursor:pointer;font-size:18px}
+.btn-white{background:#fff;color:#0A1F44;border:none;padding:14px 24px;border-radius:4px;font-weight:800;cursor:pointer;font-size:18px}
+.btn-outline{background:#fff;color:#0A1F44;border:1px solid #0A1F44;padding:11px 16px;border-radius:4px;font-weight:700;cursor:pointer}
+.btn-danger{background:#DC3545;color:#fff;border:none;padding:10px 16px;border-radius:4px;font-weight:700;cursor:pointer;margin-left:6px}
+.btn-dark{background:#0A1F44;color:#fff;border:none;padding:10px 16px;border-radius:4px;font-weight:700;cursor:pointer}
+.hero{display:flex;gap:30px;padding:50px 5%;align-items:center;background:#fff;color:#333;flex-wrap:wrap;border-bottom:1px solid #E8E8E8}
+.hero>div{flex:1;min-width:300px}
+.hero h1 span{color:#D4AF37}
+.hero-eyebrow{color:#D4AF37;font-weight:800;letter-spacing:2px;font-size:14px;margin:0 0 10px}
+.hero-logo{width:110px;height:auto;object-fit:contain;margin-bottom:12px;display:block}
+.hero-img-wrap{flex:1;min-width:300px;max-width:600px}
+.hero-img{width:100%;height:auto;max-height:420px;object-fit:cover;border-radius:8px;display:block}
+.section{padding:44px 5%}
+.section-sub{color:#6B7280;margin-top:-8px}
+.cards{display:flex;gap:20px;flex-wrap:wrap}
+.card{background:#fff;padding:22px;border-radius:8px;flex:1;min-width:280px;border:1px solid #E8E8E8;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+.card h4{border-left:4px solid #0E7A3E;padding-left:10px}
+input,select,textarea{width:100%;padding:14px;border:1px solid #D1D5DB;border-radius:4px;margin:9px 0;font-size:18px;font-family:'Inter',sans-serif;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid #D4AF37;border-color:#D4AF37}
+.login-box{background:#fff;max-width:520px;margin:30px auto;padding:28px;border-radius:8px;border:1px solid #E8E8E8;box-shadow:0 4px 20px rgba(0,0,0,.06)}
+.stat{background:#F7F8FA;padding:18px 22px;border-radius:8px;text-align:center;min-width:120px;border:1px solid #E8E8E8;color:#0A1F44}
+.stat b{color:#D4AF37;font-size:22px}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:20px}
+.cta-band{background:#0A1F44;color:#fff;padding:40px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
+.cta-band h2{color:#fff;margin:0}
+footer{background:#0A1F44;color:#fff;text-align:center;padding:34px}
+footer a{color:#fff} footer h3 span{color:#D4AF37}
+
+/* ===== RESPONSIVE - Tablet ===== */
+@media(max-width:900px){
+  h1{font-size:34px} h2{font-size:27px} body{font-size:17px}
+  nav, .main-nav{flex-direction:column;align-items:center;text-align:center;flex-wrap:wrap;padding:14px 5%}
+  .logo{justify-content:center}
+  .logo-text{align-items:center;text-align:center}
+  .brand-slogan{text-align:center;max-width:420px}
+  .nav-right{align-items:center} .nav-links{justify-content:center} .top-strip{justify-content:center}
+  .hero{flex-direction:column;padding:30px 5%;text-align:center}
+  .hero-logo{margin:0 auto 12px}
+  .hero-img{max-height:300px}
+  .cards{flex-direction:column} .section{padding:28px 5%} .cta-band{flex-direction:column;text-align:center}
+  .stats{justify-content:center}
+}
+
+/* ===== RESPONSIVE - Mobile ===== */
+@media(max-width:520px){
+  .hero-img{max-height:240px}
+  .logo-img{width:72px;height:72px}
+  .logo-name{font-size:22px}
+  .logo-tag{font-size:10px;letter-spacing:1.5px}
+  .brand-slogan{font-size:10px;max-width:310px}
+  .nav-links a{font-size:14px;margin:0 5px}
+  .hero-logo{width:85px}
+}
