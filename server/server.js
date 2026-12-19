@@ -1,6 +1,10 @@
-// server/server.js - JobSkillsNigeria.com Backend - Node + Nodemailer
+// ===== SERVER.JS START - JobSkillsNigeria.com Backend =====
+// ===== PERMANENT EMAIL FIX - 19 Dec 2026 =====
+// BUG FIXED: Code looked for EMAIL_PASS but Render had GMAIL_APP_PASSWORD -> pass was empty -> email NEVER sent
+// FIX: Now accepts EMAIL_PASS OR GMAIL_APP_PASSWORD OR RESEND_API_KEY (any one works)
+// BEST: Use RESEND_API_KEY - never breaks when Gmail password changes. Gmail is fallback only.
 // Real sender (auth): jonaoze@gmail.com - SUPER ADMIN - DO NOT CHANGE
-// Display From: Support@jobskillsnigeria.com - What users SEE
+// Display From: Support@jobskillsnigeria.com - What users SEE (Resend only, Gmail must use jonaoze@gmail.com)
 // Invite/Reject: Reply-To = Employer email
 require('dotenv').config();
 const express = require('express');
@@ -9,7 +13,7 @@ const nodemailer = require('nodemailer');
 
 const app = express();
 
-// FIXED: CORS - Was localhost only, now allows LIVE domains. Without this, live site cannot call backend.
+// ===== CORS - Allows LIVE domains =====
 app.use(cors({
   origin: [
     'http://localhost:3000',
@@ -21,61 +25,93 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '10mb' }));
 
-// SUPER ADMIN - REMAINS ME
+// ===== CONFIG - Super Admin + Display Email =====
 const SUPER_ADMIN_EMAIL = 'jonaoze@gmail.com';
-// PUBLIC DISPLAY EMAIL - What users see in inbox
 const SUPPORT_EMAIL = 'Support@jobskillsnigeria.com';
 const SUPPORT_NAME = 'JobSkillsNigeria Support';
+// ===== EMAIL CONFIG - Accepts BOTH names - This was the bug =====
+const EMAIL_USER = process.env.EMAIL_USER || 'jonaoze@gmail.com';
+const EMAIL_PASS = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || '';
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+console.log('===== EMAIL CONFIG CHECK =====');
+console.log('EMAIL_USER:', EMAIL_USER);
+console.log('EMAIL_PASS set?', EMAIL_PASS ? 'YES - length ' + EMAIL_PASS.length : 'NO - MISSING! Set EMAIL_PASS or GMAIL_APP_PASSWORD in Render');
+console.log('RESEND_API_KEY set?', RESEND_API_KEY ? 'YES - Using Resend (permanent)' : 'NO - Using Gmail fallback');
+console.log('==============================');
 
-// Auth = YOU - UNCHANGED - Real sender is jonaoze@gmail.com
+// ===== TRANSPORTER - Gmail Fallback Only =====
 const transporter = nodemailer.createTransport({
   service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER || 'jonaoze@gmail.com',
-    pass: process.env.EMAIL_PASS
-  }
+  auth: { user: EMAIL_USER, pass: EMAIL_PASS }
 });
-
 transporter.verify((err, ok) => {
-  if (err) console.log('❌ Email NOT ready:', err.message);
-  else console.log('✅ Email server ready - sender:', process.env.EMAIL_USER || 'jonaoze@gmail.com');
+  if (err) console.log('❌ Gmail NOT ready (this is OK if Resend is set):', err.message);
+  else console.log('✅ Gmail ready - sender:', EMAIL_USER);
 });
 
-// Generic send function
+// ===== SENDMAIL - PERMANENT - Resend First, Gmail Fallback =====
+// Resend: from = Support@jobskillsnigeria.com (works, verified domain / onboarding)
+// Gmail: from MUST = jonaoze@gmail.com (Gmail rejects other From)
 async function sendMail({ to, subject, html, text, replyTo, senderName }) {
+  // --- TRY RESEND FIRST (permanent, never breaks on Gmail password change) ---
+  if (RESEND_API_KEY) {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: `${senderName || SUPPORT_NAME} <${SUPPORT_EMAIL}>`,
+          to: [to],
+          subject,
+          html: html || `<p>${text || ''}</p>`,
+          text: text || subject,
+          reply_to: replyTo || SUPPORT_EMAIL
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error('Resend error: ' + JSON.stringify(data));
+      console.log(`📧 SENT via RESEND: ${subject} -> ${to} | ID: ${data.id}`);
+      return { messageId: data.id, via: 'resend' };
+    } catch (e) {
+      console.log('⚠️ Resend failed, falling back to Gmail:', e.message);
+      // fall through to Gmail
+    }
+  }
+  // --- GMAIL FALLBACK ---
+  if (!EMAIL_PASS) throw new Error('EMAIL_PASS / GMAIL_APP_PASSWORD NOT SET in Render Environment. Set it + Redeploy, or set RESEND_API_KEY.');
   const mailOptions = {
-    from: `"${senderName || SUPPORT_NAME}" <${SUPPORT_EMAIL}>`,
-    to,
-    subject,
-    text: text || 'JobSkillsNigeria',
-    html: html || `<p>${text}</p>`,
-    replyTo: replyTo || SUPPORT_EMAIL
+    from: `"${senderName || SUPPORT_NAME}" <${EMAIL_USER}>`, // MUST be jonaoze@gmail.com for Gmail
+    to, subject, text: text || 'JobSkillsNigeria', html: html || `<p>${text}</p>`, replyTo: replyTo || SUPPORT_EMAIL
   };
   const info = await transporter.sendMail(mailOptions);
-  console.log(`📧 SENT: ${subject} -> ${to} | From: ${SUPPORT_EMAIL} | Reply-To: ${mailOptions.replyTo} | ID: ${info.messageId}`);
+  console.log(`📧 SENT via GMAIL: ${subject} -> ${to} | From: ${EMAIL_USER} | Reply-To: ${mailOptions.replyTo} | ID: ${info.messageId}`);
   return info;
 }
 
-// 1. VERIFICATION CODE
+// ===== 0. TEST EMAIL - NEW - Test in 10 secs without registering =====
+// Open in browser: https://your-backend.onrender.com/api/test-email?to=jonaoze@gmail.com
+app.get('/api/test-email', async (req, res) => {
+  try {
+    const to = req.query.to || SUPER_ADMIN_EMAIL;
+    await sendMail({ to, subject: 'JobSkillsNigeria - Test Email ✅', senderName: SUPPORT_NAME, html: '<h2>Test Email Works ✅</h2><p>If you got this, email is FIXED permanently. Time: ' + new Date().toLocaleString() + '</p>', text: 'Test Email Works' });
+    res.json({ success: true, to, via: RESEND_API_KEY ? 'resend' : 'gmail' });
+  } catch (e) { console.error('TEST EMAIL FAILED:', e.message); res.status(500).json({ success: false, error: e.message }); }
+});
+
+// ===== 1. VERIFICATION CODE =====
 app.post('/api/send-verification', async (req, res) => {
   try {
     const { to, name, code } = req.body;
     await sendMail({
-      to,
-      subject: 'JobSkillsNigeria.com - Your Verification Code',
-      senderName: 'JobSkillsNigeria Support',
-      html: `<div style="font-family:Arial;max-width:500px;margin:auto;border:1px solid #eee;border-radius:12px;overflow:hidden">
-        <div style="background:#0A1F44;color:white;padding:20px;text-align:center"><h2>JOBSKILLS<span style="color:#D4AF37">NIGERIA</span>.COM</h2><p style="font-size:12px;font-style:italic;color:#D4AF37;margin:0">Job Skills in Nigeria</p></div>
-        <div style="padding:24px"><p>Hello <b>${name}</b>,</p><p>Your JobSkillsNigeria.com verification code is:</p>
-        <h1 style="text-align:center;letter-spacing:8px;background:#FFF8E1;padding:16px;border-radius:10px;color:#0A1F44">${code}</h1>
-        <p>Enter this code on the website to activate your account. Do not share it.</p><p>JobSkillsNigeria.com Team<br><span style="font-size:12px;font-style:italic;color:#0E7A3E">...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!</span></p></div></div>`,
+      to, subject: 'JobSkillsNigeria.com - Your Verification Code', senderName: 'JobSkillsNigeria Support',
+      html: `<div style="font-family:Arial;max-width:500px;margin:auto;border:1px solid #eee;border-radius:12px;overflow:hidden"><div style="background:#0A1F44;color:white;padding:20px;text-align:center"><h2>JOBSKILLS<span style="color:#D4AF37">NIGERIA</span>.COM</h2><p style="font-size:12px;font-style:italic;color:#D4AF37;margin:0">Job Skills in Nigeria</p></div><div style="padding:24px"><p>Hello <b>${name}</b>,</p><p>Your JobSkillsNigeria.com verification code is:</p><h1 style="text-align:center;letter-spacing:8px;background:#FFF8E1;padding:16px;border-radius:10px;color:#0A1F44">${code}</h1><p>Enter this code on the website to activate your account. Do not share it.</p><p>JobSkillsNigeria.com Team<br><span style="font-size:12px;font-style:italic;color:#0E7A3E">...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!</span></p></div></div>`,
       text: `Hello ${name}, Your JobSkillsNigeria.com verification code is: ${code}`
     });
     res.json({ success: true });
   } catch (e) { console.error(e); res.status(500).json({ success: false, error: e.message }); }
 });
 
-// 2. GENERIC EMAIL - Welcome, CV Uploaded, Payment, Contact, Campaign
+// ===== 2. GENERIC EMAIL - Welcome, CV, Payment, Contact, Campaign =====
 app.post('/api/send-email', async (req, res) => {
   try {
     const { to, subject, body, replyTo, senderName } = req.body;
@@ -88,15 +124,12 @@ app.post('/api/send-email', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ success: false, error: e.message }); }
 });
 
-// 3. INVITE - From = Support@jobskillsnigeria.com, Reply-To = Employer email
+// ===== 3. INVITE - From = Support, Reply-To = Employer email =====
 app.post('/api/invite', async (req, res) => {
   try {
     const { candidateEmail, candidateName, employerName, employerEmail, jobTitle } = req.body;
     await sendMail({
-      to: candidateEmail,
-      subject: `Interview Invitation - ${jobTitle || employerName} - JobSkillsNigeria.com`,
-      senderName: employerName || 'JobSkillsNigeria',
-      replyTo: employerEmail || SUPPORT_EMAIL,
+      to: candidateEmail, subject: `Interview Invitation - ${jobTitle || employerName} - JobSkillsNigeria.com`, senderName: employerName || 'JobSkillsNigeria', replyTo: employerEmail || SUPPORT_EMAIL,
       html: `<div style="font-family:Arial;max-width:500px"><h2 style="color:#0A1F44">Interview Invitation</h2><p>Dear <b>${candidateName}</b>,</p><p><b>${employerName}</b> liked your profile on JobSkillsNigeria.com and would like to invite you for an interview${jobTitle ? ` for <b>${jobTitle}</b>` : ''}.</p><p>Please reply to this email to confirm - your reply goes directly to ${employerName} (${employerEmail}).</p><p>Good luck!<br>JobSkillsNigeria.com</p></div>`,
       text: `Dear ${candidateName}, ${employerName} invites you for interview. Reply to ${employerEmail}`
     });
@@ -104,88 +137,49 @@ app.post('/api/invite', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ success: false, error: e.message }); }
 });
 
-// 4. REJECT - From = Support@jobskillsnigeria.com, Reply-To = Employer email
+// ===== 4. REJECT =====
 app.post('/api/reject', async (req, res) => {
   try {
     const { candidateEmail, candidateName, employerName, employerEmail, reason } = req.body;
-    await sendMail({
-      to: candidateEmail,
-      subject: `Application Update - ${employerName}`,
-      senderName: employerName || 'JobSkillsNigeria',
-      replyTo: employerEmail || SUPPORT_EMAIL,
-      html: `<div style="font-family:Arial;max-width:500px"><p>Dear <b>${candidateName}</b>,</p><p>Thank you for applying to <b>${employerName}</b>.</p><p>${reason}</p><p>We will keep your CV on file.</p><p>${employerName} via JobSkillsNigeria.com</p></div>`,
-      text: `Dear ${candidateName}, ${reason} - ${employerName}`
-    });
+    await sendMail({ to: candidateEmail, subject: `Application Update - ${employerName}`, senderName: employerName || 'JobSkillsNigeria', replyTo: employerEmail || SUPPORT_EMAIL, html: `<div style="font-family:Arial;max-width:500px"><p>Dear <b>${candidateName}</b>,</p><p>Thank you for applying to <b>${employerName}</b>.</p><p>${reason}</p><p>We will keep your CV on file.</p><p>${employerName} via JobSkillsNigeria.com</p></div>`, text: `Dear ${candidateName}, ${reason} - ${employerName}` });
     res.json({ success: true });
   } catch (e) { console.error(e); res.status(500).json({ success: false, error: e.message }); }
 });
 
-// 5. APPLY - Candidate applies, goes to Employer, Reply-To = Candidate
+// ===== 5. APPLY - Candidate applies, goes to Employer, Reply-To = Candidate =====
 app.post('/api/apply', async (req, res) => {
   try {
     const { employerEmail, employerName, candidateName, candidateEmail, jobTitle, coverLetter } = req.body;
-    await sendMail({
-      to: employerEmail,
-      subject: `New Application - ${jobTitle} - ${candidateName}`,
-      senderName: 'JobSkillsNigeria Support',
-      replyTo: candidateEmail,
-      html: `<div style="font-family:Arial;max-width:600px"><h2 style="color:#0A1F44">New Application</h2><p><b>Candidate:</b> ${candidateName} (${candidateEmail})</p><p><b>Job:</b> ${jobTitle} at ${employerName}</p><p><b>Cover Letter:</b></p><p style="background:#F7F8FA;padding:14px;border-radius:8px;white-space:pre-line">${coverLetter}</p><p>Login to JobSkillsNigeria.com to view CV and Invite / Reject.</p></div>`,
-      text: `New Application ${candidateName} for ${jobTitle}\n${coverLetter}`
-    });
-    await sendMail({
-      to: candidateEmail,
-      subject: `Application Sent - ${jobTitle}`,
-      senderName: 'JobSkillsNigeria Support',
-      html: `<p>Hello ${candidateName}, your application for ${jobTitle} at ${employerName} has been sent successfully.</p>`
-    });
+    await sendMail({ to: employerEmail, subject: `New Application - ${jobTitle} - ${candidateName}`, senderName: 'JobSkillsNigeria Support', replyTo: candidateEmail, html: `<div style="font-family:Arial;max-width:600px"><h2 style="color:#0A1F44">New Application</h2><p><b>Candidate:</b> ${candidateName} (${candidateEmail})</p><p><b>Job:</b> ${jobTitle} at ${employerName}</p><p><b>Cover Letter:</b></p><p style="background:#F7F8FA;padding:14px;border-radius:8px;white-space:pre-line">${coverLetter}</p><p>Login to JobSkillsNigeria.com to view CV and Invite / Reject.</p></div>`, text: `New Application ${candidateName} for ${jobTitle}\n${coverLetter}` });
+    await sendMail({ to: candidateEmail, subject: `Application Sent - ${jobTitle}`, senderName: 'JobSkillsNigeria Support', html: `<p>Hello ${candidateName}, your application for ${jobTitle} at ${employerName} has been sent successfully.</p>` });
     res.json({ success: true });
   } catch (e) { console.error(e); res.status(500).json({ success: false, error: e.message }); }
 });
 
-// 6. CONTACT - FIXED: Moved BEFORE app.listen (was after, could fail)
+// ===== 6. CONTACT =====
 app.post('/api/contact', async (req, res) => {
   const { name, email, message } = req.body;
   try {
-    await transporter.sendMail({
-      from: `"JobSkillsNigeria Support" <${SUPPORT_EMAIL}>`,
-      to: `${SUPPORT_EMAIL}, ${SUPER_ADMIN_EMAIL}`,
-      replyTo: email,
-      subject: 'Contact Form - From ' + name,
-      text: 'From: ' + name + ' (' + email + ')\n\n' + message
-    });
+    await sendMail({ to: SUPER_ADMIN_EMAIL, subject: 'Contact Form - From ' + name, senderName: 'JobSkillsNigeria Support', replyTo: email, html: `<p>From: ${name} (${email})</p><p>${message}</p>`, text: 'From: ' + name + ' (' + email + ')\n\n' + message });
     res.json({ ok: true });
-  } catch (err) {
-    console.log(err);
-    res.json({ ok: false });
-  }
+  } catch (err) { console.log(err); res.json({ ok: false, error: err.message }); }
 });
 
-// 7. REAL PAYSTACK VERIFY - NEW - Frontend calls this after payment
+// ===== 7. REAL PAYSTACK VERIFY =====
 app.get('/api/paystack/verify', async (req, res) => {
   try {
     const ref = req.query.reference;
     if (!ref) return res.json({ success: false });
-    if (!process.env.PAYSTACK_SECRET_KEY) {
-      console.log('❌ PAYSTACK_SECRET_KEY not set in Render Environment');
-      return res.json({ success: false, error: 'Paystack secret not configured' });
-    }
-    const r = await fetch('https://api.paystack.co/transaction/verify/' + ref, {
-      headers: { Authorization: 'Bearer ' + process.env.PAYSTACK_SECRET_KEY }
-    });
+    if (!process.env.PAYSTACK_SECRET_KEY) { console.log('❌ PAYSTACK_SECRET_KEY not set in Render Environment'); return res.json({ success: false, error: 'Paystack secret not configured' }); }
+    const r = await fetch('https://api.paystack.co/transaction/verify/' + ref, { headers: { Authorization: 'Bearer ' + process.env.PAYSTACK_SECRET_KEY } });
     const data = await r.json();
-    if (data?.data?.status === 'success') {
-      console.log('✅ Paystack verified:', ref, 'Amount:', data.data.amount);
-      return res.json({ success: true, amount: data.data.amount, email: data.data.customer?.email });
-    }
+    if (data?.data?.status === 'success') { console.log('✅ Paystack verified:', ref, 'Amount:', data.data.amount); return res.json({ success: true, amount: data.data.amount, email: data.data.customer?.email }); }
     console.log('❌ Paystack verify failed:', ref, data?.data?.status);
     return res.json({ success: false });
-  } catch (e) {
-    console.log('Paystack verify error:', e.message);
-    return res.json({ success: false });
-  }
+  } catch (e) { console.log('Paystack verify error:', e.message); return res.json({ success: false }); }
 });
 
 app.get('/', (req, res) => res.send('JobSkillsNigeria.com Backend Running ✅'));
-
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 JobSkillsNigeria.com Backend on http://localhost:${PORT}`));
+// ===== SERVER.JS END =====
