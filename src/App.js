@@ -326,15 +326,22 @@ function App() {
   // ===== ARCHIVE - EVERYTHING RECORDED - END =====
 
   // ===== ARCHIVE BACKUP - BEGIN =====
-  // Periodic backup to Super Admin + SUPER backup any period to any period. Once sent, storage cleared for that period.
+  // Periodic backup to Super Admin + SUPER backup any period to any period. Once CONFIRMED sent, storage cleared for that period.
   const [backupFrom, setBackupFrom] = useState('');
   const [backupTo, setBackupTo] = useState('');
   const [archiveBackupLogs, setArchiveBackupLogs] = useState(() => loadDB('jobskillsnigeria_archive_backups', []));
   const [lastArchiveBackupAt, setLastArchiveBackupAt] = useState(() => loadDB('jobskillsnigeria_last_archive_backup', ''));
   // ===== ARCHIVE BACKUP - END =====
+
+  {/* ===== PART 3 - BIT - Candidate Edit + History State - START ===== */}
+const [editMyProfile, setEditMyProfile] = useState(null);
+const [candidateEditHistory, setCandidateEditHistory] = useState(() => loadDB('jobskillsnigeria_candidate_edit_history', []));
+const [candidateLoginLogs, setCandidateLoginLogs] = useState(() => loadDB('jobskillsnigeria_candidate_logins', []));
+{/* ===== PART 3 - BIT - Candidate Edit + History State - END ===== */}
+
 {/* ===== PART 3 - BIT 1/4 - END - Next is BIT 2/4 ===== */}
 
-{/* ===== PART 3 - BIT 2/4 - START - Helpers + Pagination + Effects + Archive Backup Functions ===== */}
+{/* ===== PART 3 - BIT 2/4 - START - Helpers + Pagination + Effects + FIXED Archive Backup ===== */}
   // ===== CANDIDATE SUBSCRIPTION HELPERS BEGIN =====
   // 10 FREE Applications, Then ₦5,000 / 3 Months Unlimited - Reminder 1 week before expiry
   const candidateFreeAppsLeft = () => { if (!user || user.role !== 'candidate') return 999; const myApps = (applicationsDB || []).filter(a => a.candidateEmail === user.email); return Math.max(0, 10 - myApps.length); };
@@ -388,13 +395,19 @@ function App() {
   useEffect(() => { saveDB('jobskillsnigeria_job_edit_history', jobEditHistory); }, [jobEditHistory]);
   useEffect(() => { saveDB('jobskillsnigeria_archive_backups', archiveBackupLogs); }, [archiveBackupLogs]);
   useEffect(() => { saveDB('jobskillsnigeria_last_archive_backup', lastArchiveBackupAt); }, [lastArchiveBackupAt]);
+  useEffect(() => { saveDB('jobskillsnigeria_candidate_edit_history', candidateEditHistory); }, [candidateEditHistory]);
+useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs); }, [candidateLoginLogs]);
   // ===== EFFECTS - SAVE TO LOCALSTORAGE END =====
+
+  
 
   // ===== EFFECT - AUTO LOG ADMIN LOGIN / LOGOUT BEGIN =====
   useEffect(() => { const prev = prevUserRef.current; if (!prev && user && user.role === 'admin') { setLoginLogs(l => [...l, { id: Date.now(), name: user.name, email: user.email, role: user.role, loginAt: new Date().toLocaleString(), logoutAt: '' }]); } if (prev && !user && prev.role === 'admin') { setLoginLogs(l => { const copy = [...l]; for (let i = copy.length - 1; i >= 0; i--) { if ((copy[i].email || '').toLowerCase() === (prev.email || '').toLowerCase() && !copy[i].logoutAt) { copy[i] = { ...copy[i], logoutAt: new Date().toLocaleString() }; break; } } return copy; }); } prevUserRef.current = user; }, [user]);
   const logAdminPage = (visit) => { setAdminPageLogs(prev => [...prev, { id: Date.now() + Math.random(), ...visit }]); };
   useEffect(() => { setJobsPage(1); }, [jobSearch]);
+  useEffect(() => { if (user && user.role === 'candidate') { setCandidateLoginLogs(prev => [{ candidateName: user.name, candidateEmail: user.email, candidateId: user.candidateId || '', loginAt: new Date().toLocaleString() }, ...(prev || [])]); } }, [user?.email]);
   // ===== EFFECT - AUTO LOG ADMIN LOGIN / LOGOUT END =====
+  
 
   // ===== EFFECT - AUTO CLEAR OLD TRACKS BEGIN =====
   useEffect(() => { setCandidates(prev => { const hasExpired = (prev || []).some(c => (c.cvViews || []).some(v => isOlderThan14Days(v.date))); if (!hasExpired) return prev; return (prev || []).map(c => ({ ...c, cvViews: (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)) })); }); setActivities(prev => { const hasExpired = (prev || []).some(a => isOlderThan14Days(a.date)); if (!hasExpired) return prev; return (prev || []).filter(a => !isOlderThan14Days(a.date)); }); }, []);
@@ -414,21 +427,34 @@ function App() {
   const showSuccess = (msg) => { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 7000); };
   // ===== HELPERS - ACTIVITY / ERROR / SUCCESS END =====
 
-  // ===== ARCHIVE BACKUP FUNCTIONS - BEGIN =====
-  // Build backup for any period, send to Super Admin, then delete that period from site storage to create space.
+  // ===== ARCHIVE BACKUP FUNCTIONS - FIXED - BEGIN =====
+  // FIXED 1: No more "if total===0 return" - even empty period sends a TEST email so you know backup works.
+  // FIXED 2: NEVER delete until backend CONFIRMS sent. If email fails, download file instead, keep archive.
   const buildArchiveBackup = (from, to) => {
     const fromT = from ? new Date(from + 'T00:00:00').getTime() : 0;
     const toT = to ? new Date(to + 'T23:59:59').getTime() : Date.now();
     const inRange = (d) => { const t = new Date(d || '').getTime(); if (isNaN(t)) return true; return t >= fromT && t <= toT; };
-    return { from: from || 'START', to: to || new Date().toISOString().slice(0, 10), jobs: (jobArchive || []).filter(j => inRange(j.archivedAt)), employers: (employerArchive || []).filter(e => inRange(e.archivedAt)), candidates: (candidateArchive || []).filter(c => inRange(c.archivedAt)), editHistory: (jobEditHistory || []).filter(h => inRange(h.editedAt)), activities: (activities || []).filter(a => inRange(a.date)), loginLogs: (loginLogs || []).filter(l => inRange(l.loginAt)) };
+    {/* ===== PART 3 - CORRECTION BIT 1/1 - START - Add Candidate History To Backup ===== */}
+    return { from: from || 'START', to: to || new Date().toISOString().slice(0, 10), jobs: (jobArchive || []).filter(j => inRange(j.archivedAt)), employers: (employerArchive || []).filter(e => inRange(e.archivedAt)), candidates: (candidateArchive || []).filter(c => inRange(c.archivedAt)), editHistory: (jobEditHistory || []).filter(h => inRange(h.editedAt)), candidateEdits: (candidateEditHistory || []).filter(h => inRange(h.editedAt)), candidateLogins: (candidateLoginLogs || []).filter(l => inRange(l.loginAt)), activities: (activities || []).filter(a => inRange(a.date)), loginLogs: (loginLogs || []).filter(l => inRange(l.loginAt)) };
+{/* ===== PART 3 - CORRECTION BIT 1/1 - END ===== */}
   };
   const sendArchiveBackup = async (from, to, isAuto) => {
     const data = buildArchiveBackup(from, to);
     const total = data.jobs.length + data.employers.length + data.candidates.length + data.activities.length + data.loginLogs.length + data.editHistory.length;
-    if (total === 0) { if (!isAuto) showSuccess('No archive records in that period. Nothing to backup.'); return; }
     const subject = 'ARCHIVE BACKUP FILES FROM ' + data.from + ' TO ' + data.to;
     const body = subject + '\n\nJobs: ' + data.jobs.length + ' | Employers: ' + data.employers.length + ' | Candidates: ' + data.candidates.length + ' | Edit History: ' + data.editHistory.length + ' | Activities: ' + data.activities.length + ' | Logins: ' + data.loginLogs.length + '\n\nFULL DATA (JSON - keep this email as evidence):\n' + JSON.stringify(data, null, 2);
-    try { await fetch(API + '/api/send-archive-backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: SUPER_ADMIN_EMAIL, subject, body, from: data.from, to: data.to, data }) }); } catch (e) { sendEmail(SUPER_ADMIN_EMAIL, subject, body, outbox, setOutbox); }
+    let sent = false;
+    try {
+      const r = await fetch(API + '/api/send-archive-backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: SUPER_ADMIN_EMAIL, subject, body, from: data.from, to: data.to, data }) });
+      const res = await r.json().catch(() => ({}));
+      if (r.ok && (res.success || res.ok || res.sent)) sent = true; else throw new Error('Backend said: ' + (res.error || r.status));
+    } catch (e) { console.log('Archive backup backend failed:', e.message); sent = false; }
+    if (!sent) {
+      try { const blob = new Blob([body], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'ARCHIVE-BACKUP-' + data.from + '-TO-' + data.to + '.txt'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); } catch (err) {}
+      if (!isAuto) showError('Backup Email FAILED', 'Backend /api/send-archive-backup is missing or failed. Backup DOWNLOADED as file instead - keep it. Archive NOT deleted. Add backend endpoint, then try again.', 'Back', '/dashboard');
+      else addActivity('ARCHIVE BACKUP FAILED: ' + subject + ' - backend missing - file downloaded, archive NOT deleted');
+      return;
+    }
     const fromT = from ? new Date(from + 'T00:00:00').getTime() : 0;
     const toT = to ? new Date(to + 'T23:59:59').getTime() : Date.now();
     const outOfRange = (d) => { const t = new Date(d || '').getTime(); if (isNaN(t)) return true; return t < fromT || t > toT; };
@@ -438,12 +464,19 @@ function App() {
     setJobEditHistory(prev => (prev || []).filter(h => outOfRange(h.editedAt)));
     setLastArchiveBackupAt(new Date().toLocaleString());
     setArchiveBackupLogs(prev => [{ id: Date.now(), from: data.from, to: data.to, sentAt: new Date().toLocaleString(), jobs: data.jobs.length, employers: data.employers.length, candidates: data.candidates.length, activities: data.activities.length, auto: isAuto ? 'AUTO' : 'MANUAL' }, ...(prev || [])]);
-    addActivity('ARCHIVE BACKUP SENT: ' + subject + ' - ' + total + ' records - storage cleared for that period');
-    if (!isAuto) showSuccess('✅ ' + subject + ' sent to ' + SUPER_ADMIN_EMAIL + '. That period is now cleared from site storage to create space. Keep the email as evidence.');
+    addActivity('ARCHIVE BACKUP SENT + CONFIRMED: ' + subject + ' - ' + total + ' records - storage cleared for that period');
+    if (!isAuto) showSuccess('✅ ' + subject + ' CONFIRMED sent to ' + SUPER_ADMIN_EMAIL + '. That period is now cleared. Check inbox + spam.');
   };
-  // ===== AUTO BACKUP: Every 7 days, send last 7 days automatically =====
-  useEffect(() => { const last = lastArchiveBackupAt ? new Date(lastArchiveBackupAt).getTime() : 0; const sevenDays = 7 * 24 * 60 * 60 * 1000; if (Date.now() - last < sevenDays && last !== 0) return; const to = new Date().toISOString().slice(0, 10); const fromD = new Date(Date.now() - sevenDays).toISOString().slice(0, 10); sendArchiveBackup(fromD, to, true); }, []);
-  // ===== ARCHIVE BACKUP FUNCTIONS - END =====
+  // ===== AUTO BACKUP - FIXED - Every 7 days, reads last backup from localStorage, not empty state =====
+  useEffect(() => {
+    const lastRaw = localStorage.getItem('jobskillsnigeria_last_archive_backup') || '';
+    const last = lastRaw ? new Date(lastRaw.replace(/"/g, '')).getTime() : 0;
+    if (last && Date.now() - last < 7 * 24 * 60 * 60 * 1000) return;
+    const to = new Date().toISOString().slice(0, 10);
+    const fromD = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    setTimeout(() => sendArchiveBackup(fromD, to, true), 3000);
+  }, []);
+  // ===== ARCHIVE BACKUP FUNCTIONS - FIXED - END =====
 {/* ===== PART 3 - BIT 2/4 - END - Next is BIT 3/4 ===== */}
 
 {/* ===== PART 3 - BIT 3/4 - START - Filtered + CV Click + Register ===== */}
@@ -540,6 +573,8 @@ function App() {
 {/* ===== PART 3 - BIT 4/4 - END - END OF FILE ===== */}
 
 
+
+
 {/* ===== PART 4 - BIT 1/3 - START - Upload / Invite / Post / Admin / Apply ===== */}
 // PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
 // JobSkillsNigeria.com - 10 FREE, Then ₦5,000 / 3 Months Unlimited
@@ -548,7 +583,6 @@ function App() {
 // ARCHIVE RULE: Delete = Archive, never erase. Every delete saves full original first.
 
   // ===== PART 4 - ARCHIVE STATES - BEGIN =====
-  // These live inside App() - Part 3 stays open, so hooks here are still inside App.
   const [applicationArchive, setApplicationArchive] = useState(() => loadDB('jobskillsnigeria_application_archive', []));
   const [adminArchive, setAdminArchive] = useState(() => loadDB('jobskillsnigeria_admin_archive', []));
   useEffect(() => { saveDB('jobskillsnigeria_application_archive', applicationArchive); }, [applicationArchive]);
@@ -636,7 +670,6 @@ function App() {
   const deleteAdmin = (adminUser) => {
     if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can delete Admins.', 'Back', '/login');
     const em = (adminUser.email || '').toLowerCase();
-    // ===== ARCHIVE: Save full admin record before delete =====
     setAdminArchive(prev => [{ ...adminUser, archivedAt: new Date().toLocaleString(), archivedBy: user?.name + ' (' + (user?.email || '') + ')' }, ...(prev || [])]);
     setUsersDB(usersDB.filter(u => (u.email || '').toLowerCase() !== em));
     if ((user?.email || '').toLowerCase() === em && user?.role === 'admin') setUser(null);
@@ -668,17 +701,15 @@ function App() {
   };
 {/* ===== PART 4 - BIT 1/3 - END - Next is BIT 2/3 ===== */}
 
-{/* ===== PART 4 - BIT 2/3 - START - Delete = Archive + Edit History + Clear Tracks Fixed ===== */}
+{/* ===== PART 4 - BIT 2/3 - START - Delete = Archive + saveMyProfile + Clear Tracks ===== */}
   const askDeleteEmployer = (e) => { setPendingDelete({ type: 'employer', item: e }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); };
   const askDeleteCandidate = (c) => { setPendingDelete({ type: 'candidate', item: c }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); };
-  // ===== CONFIRM DELETE - CORRECTED: Archive full record FIRST, then remove from live list =====
   const confirmDelete = () => {
     if (!pendingDelete) return;
     const by = user?.name + ' (' + (user?.email || '') + ')';
     const at = new Date().toLocaleString();
     if (pendingDelete.type === 'employer') {
       setEmployerArchive(prev => [{ ...pendingDelete.item, archivedAt: at, archivedBy: by, archivedReason: 'Deleted by Super Admin' }, ...(prev || [])]);
-      // Also archive all jobs of that employer - so their posts are kept as proof too
       const empJobs = (jobs || []).filter(j => (j.employerEmail || '').toLowerCase() === (pendingDelete.item.email || '').toLowerCase());
       if (empJobs.length) setJobArchive(prev => [...empJobs.map(j => ({ ...j, archivedAt: at, archivedBy: by, archivedReason: 'Employer deleted - job archived' })), ...(prev || [])]);
       setJobs((jobs || []).filter(j => (j.employerEmail || '').toLowerCase() !== (pendingDelete.item.email || '').toLowerCase()));
@@ -702,13 +733,11 @@ function App() {
     setPendingDelete(null);
   };
   const cancelDelete = () => { setPendingDelete(null); };
-  // ===== DELETE APPLICATION - CORRECTED: Archive first =====
   const deleteApplication = (id) => {
     const a = (applicationsDB || []).find(x => x.id === id);
     if (a) setApplicationArchive(prev => [{ ...a, archivedAt: new Date().toLocaleString(), archivedBy: user?.name + ' (' + (user?.email || '') + ')' }, ...(prev || [])]);
     setApplicationsDB(applicationsDB.filter(a => a.id !== id)); addActivity('Super Admin deleted application ID ' + id + ' - ARCHIVED'); showSuccess('Application deleted from live list. Kept in Archive.');
   };
-  // ===== DELETE JOB - CORRECTED: Archive full post first, keep applications as proof too =====
   const deleteJob = (id) => {
     const j = (jobs || []).find(x => String(x.id) === String(id));
     if (j) {
@@ -721,7 +750,6 @@ function App() {
     addActivity('Admin deleted job ' + (j ? j.title + ' - ' + j.company : id) + ' - ARCHIVED');
     showSuccess('Job deleted from live list: ' + (j ? j.title : '') + '. Full post kept in Archive.');
   };
-  // ===== SAVE EDITED JOB - CORRECTED: Record Old vs New BEFORE overwrite - proves scam intent =====
   const saveEditedJob = () => {
     if (!editJob.title || !editJob.location) return showError('Incomplete', 'Fill Job Title + Location.', 'Back', '/login');
     const oldJob = (jobs || []).find(j => String(j.id) === String(editJob.id));
@@ -730,8 +758,36 @@ function App() {
     addActivity('Admin edited job ' + editJob.title + ' - ' + editJob.company + ' - Old vs New saved in Edit History');
     setEditJob(null); showSuccess('Job updated - Spelling / Salary corrected. Old vs New saved in Archive Edit History.');
   };
-  // ===== CLEAR EXPIRED TRACKS - CORRECTED: NEVER delete Activities / Archive. Only old CV views. =====
-  // OLD CODE deleted activities older than 14 days - that destroyed trace evidence. Now activities are kept until ARCHIVE BACKUP sends them, then backup clears them.
+  // ===== PART 4 - BIT - saveMyProfile - START - Every Change Archived =====
+  const saveMyProfile = () => {
+    if (!editMyProfile) return;
+    const old = (candidates || []).find(c => String(c.id) === String(editMyProfile.id));
+    if (!old) return;
+    setCandidateEditHistory(prev => [{
+      candidateId: old.id, candidateName: old.name, candidateEmail: old.email,
+      oldPhone: old.phone, newPhone: editMyProfile.phone,
+      oldAddress: old.address, newAddress: editMyProfile.address,
+      oldLocation: old.location, newLocation: editMyProfile.location,
+      oldEducation: old.education, newEducation: editMyProfile.education,
+      oldExp: old.exp, newExp: editMyProfile.exp,
+      oldSkills: old.skills, newSkills: editMyProfile.skills,
+      oldRole: old.role, newRole: editMyProfile.role,
+      oldVisibility: old.visibility, newVisibility: editMyProfile.visibility,
+      oldName: old.name, newName: editMyProfile.name,
+      passwordChanged: (editMyProfile.password || '') !== (old.password || '') ? 'YES' : 'NO',
+      editedBy: user?.name + ' (' + (user?.email || '') + ')',
+      editedAt: new Date().toLocaleString(),
+      loginAt: new Date().toLocaleString()
+    }, ...(prev || [])]);
+    setCandidates((candidates || []).map(c => String(c.id) === String(editMyProfile.id) ? { ...c, ...editMyProfile } : c));
+    if ((editMyProfile.password || '') !== (old.password || '') || (editMyProfile.name || '') !== (old.name || '')) {
+      setUsersDB((usersDB || []).map(u => (u.email || '').toLowerCase() === (old.email || '').toLowerCase() ? { ...u, name: editMyProfile.name, password: editMyProfile.password || u.password } : u));
+    }
+    addActivity('Candidate ' + old.name + ' edited own profile - Old vs New saved in Candidate Edit History');
+    setEditMyProfile(null);
+    showSuccess('Profile updated. Change recorded in Archive for trace.');
+  };
+  // ===== PART 4 - BIT - saveMyProfile - END =====
   const clearExpiredTracks = () => {
     let removed = 0;
     const newCands = (candidates || []).map(c => { const kept = (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)); removed += (c.cvViews || []).length - kept.length; return { ...c, cvViews: kept }; });
@@ -744,9 +800,6 @@ function App() {
 
 {/* ===== PART 4 - BIT 3/3 - START - Paystack - New Tab Only - AWAIT VERIFICATION ===== */}
   // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - AWAIT VERIFICATION BEGIN =====
-  // CORRECTED: No PaystackPop, no openIframe, no PAYSTACK_PUBLIC_KEY.
-  // "Payment Not Verified" DELETED. Now: if verify fails / amount mismatches / backend slow -> AWAIT VERIFICATION, never lose payment.
-  // useEffect guarded - only auto-checks if ?reference= in URL or saved ref exists.
   useEffect(() => { const params = new URLSearchParams(window.location.search); const hasRef = params.get('reference') || params.get('trxref'); const hasSaved = localStorage.getItem('jobskillsnigeria_pending_paystack_ref'); if (hasRef || hasSaved) checkPaystackReturn(true); }, []);
 
   const verifyPaystackPayment = async (reference, payerEmailOverride) => {
@@ -833,7 +886,6 @@ function App() {
     }
   };
 
-  // NEW TAB ONLY - NO POPUP - WITH RETRY FOR RENDER COLD START
   const payWithPaystack = async () => {
     const payerEmail = (user?.email || reg.email || '').trim();
     if (!payerEmail) return showError('Login Required', 'Login or enter your email first.', 'Back', '/pricing');
@@ -1052,8 +1104,8 @@ function App() {
 
         // End Part 5
 
-{/* ===== PART 6 - BIT 1/4 - START - Forgot / Register / Login / Candidate ===== */}
-{/* ===== START PART 6 - TABS + PAGINATED 25 + ARCHIVE - CORRECTED ===== */}
+{/* ===== PART 6 - BIT 1/4 - START - Forgot / Register / Login / Candidate Edit ===== */}
+{/* ===== START PART 6 - TABS + PAGINATED 25 + ARCHIVE + CANDIDATE EDIT - CORRECTED ===== */}
 <Route path="/forgot-password" element={<div className="login-box"><h2>Forgot Password?</h2><p style={{ fontSize: 13, color: '#6B7280' }}>For Candidate / Employer / Admin. Super Admin uses its own separate reset.</p><select id="fpRole"><option value="candidate">Candidate</option><option value="employer">Employer</option><option value="admin">Admin</option></select><input id="fpEmail" type="email" placeholder="Your registered Email" /><button className="btn-navy" onClick={async () => { const em = (document.getElementById('fpEmail').value || '').trim().toLowerCase(); if (!em || !em.includes('@')) return showError('Enter Email', 'Enter a valid email.', 'Back', '/forgot-password'); const code = String(Math.floor(100000 + Math.random() * 900000)); window._fpCode = code; window._fpEmail = em; window._fpExpiry = Date.now() + 10 * 60 * 1000; try { const r = await fetch(API + '/api/send-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: em, name: em, code: code }) }); if (!r.ok) throw new Error('send failed'); showSuccess('Code sent to ' + em + '. Check inbox / spam. Expires in 10 mins. Now enter code + new password below.'); } catch (e) { showSuccess('Code saved. If email did not arrive, contact Admin. Code expires in 10 mins. Enter code + new password below.'); } }}>Send Reset Code →</button><hr /><input id="fpCode" placeholder="Enter 6-digit code from email" /><input id="fpNew" type="password" placeholder="New Password (min 6)" /><input id="fpConfirm" type="password" placeholder="Confirm New Password" /><button className="btn-gold" onClick={() => { const em = (window._fpEmail || document.getElementById('fpEmail').value || '').trim().toLowerCase(); const codeIn = (document.getElementById('fpCode').value || '').trim(); const np = document.getElementById('fpNew').value; const cf = document.getElementById('fpConfirm').value; if (!window._fpCode) return showError('No Code', 'Click Send Reset Code first.', 'Back', '/forgot-password'); if (Date.now() > window._fpExpiry) return showError('Expired', 'Code expired. Send a new code.', 'Back', '/forgot-password'); if (codeIn !== window._fpCode) return showError('Wrong Code', 'Check email and try again.', 'Back', '/forgot-password'); if (!np || np.length < 6) return showError('Too Short', 'New password must be at least 6 characters.', 'Back', '/forgot-password'); if (np !== cf) return showError('No Match', 'Passwords do not match.', 'Back', '/forgot-password'); try { setUsersDB((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} try { setEmployers((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} try { setCandidates((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} window._fpCode = ''; showSuccess('✅ Password reset successful! Go to Login and login with your new password.'); window.location.href = '/login'; }}>Reset Password →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 12 }}><Link to="/login">← Back to Login</Link></p></div>} />
 {/* ===== FORGOT-PASSWORD END ===== */}
 <Route path="/register" element={<div className="login-box"><h2>Register - JobSkillsNigeria.com</h2><p className="brand-slogan">{SLOGAN}</p>{!verifyStep ? (<><input placeholder="Full Name / Company" value={reg.name} onChange={e => setReg({ ...reg, name: e.target.value })} /><input type="email" placeholder="Email" value={reg.email} onChange={e => setReg({ ...reg, email: e.target.value })} /><input placeholder="Phone / WhatsApp *" value={regPhone} onChange={e => setRegPhone(e.target.value)} /><input placeholder="Address *" value={regAddress} onChange={e => setRegAddress(e.target.value)} /><input type="password" autoComplete="new-password" placeholder="Create Password (min 6 characters)" value={reg.password} onChange={e => setReg({ ...reg, password: e.target.value })} /><select value={reg.role} onChange={e => setReg({ ...reg, role: e.target.value })}><option value="candidate">Candidate - 10 FREE, Then ₦5,000 / 3 Months Unlimited</option><option value="employer">Employer - FREE Listing + ₦10,000 To Hire</option></select>{reg.role === 'candidate' && <p style={{ fontSize: 13, color: '#0E7A3E', fontWeight: 700 }}>🎁 You get 10 FREE job applications. After that, pay ₦5,000 ONCE for 3 Months UNLIMITED + Reminder 1 week before expiry. Note: All funds received are non-refundable.</p>}{reg.role === 'employer' && (<><select value={regIdType} onChange={e => setRegIdType(e.target.value)}><option value="NIN">NIN - National ID (11 digits)</option><option value="BVN">BVN - Bank Verification (11 digits)</option><option value="PVC">PVC - Voter Card (19 chars)</option><option value="PASSPORT">International Passport (e.g. A12345678)</option></select><input placeholder={regIdType + ' Number * - Required for FREE Listing'} value={regIdNumber} onChange={e => setRegIdNumber(e.target.value)} /><p style={{ fontSize: 13, color: '#6B7280' }}>✅ You will be listed FREE on For Employers page. You cannot Post Jobs / Invite / Reject until you Pay ₦10,000. Your ID number is NEVER shown publicly. Note: All funds received are non-refundable.</p></>)}<button className="btn-gold" onClick={handleRegister}>Register - Send Verification Email</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Already have account? <Link to="/login">Login here →</Link></p></>) : (<><h3>Check Your Email</h3><p>Code sent to <b>{reg.email}</b> from {SUPPORT_EMAIL}</p><input placeholder="Enter 6-digit code" value={verifyCode} onChange={e => setVerifyCode(e.target.value)} /><button className="btn-navy" onClick={confirmVerify}>Verify Email</button><button className="btn-gold" style={{ marginLeft: 8 }} onClick={() => { const code = Math.floor(100000 + Math.random() * 900000).toString(); setGenCode(code); sendVerificationEmail(reg.email, reg.name, code); showSuccess('New code sent to ' + reg.email + ' - Check Spam too.'); }}>↻ Resend Code</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => { setVerifyStep(false); setVerifyCode(''); }}>← Back</button></>)}</div>} />
@@ -1063,12 +1115,34 @@ function App() {
 {/* ===== DASHBOARD BEGIN ===== */}
 <Route path="/dashboard" element={<>
   {!user ? (<div className="login-box"><h2>Please Login First</h2><p>You must login to see your dashboard.</p><button className="btn-navy" onClick={() => { window.location.href = '/login'; }}>Go to Login →</button></div>) : (<>
-    {user?.role === 'candidate' && myCand && (<div className="section"><h2>My Profile - {myCand.name} (ID: {myCand.id})</h2><p>Phone: {myCand.phone} | Address: {myCand.address}</p><div style={{ background: candidateFreeAppsLeft() > 0 ? '#E6F4EA' : candidateHasActiveSub() ? '#E6F4EA' : '#FFF3CD', border: candidateFreeAppsLeft() > 0 || candidateHasActiveSub() ? '2px solid #0E7A3E' : '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16 }}>{candidateFreeAppsLeft() > 0 ? (<><h3 style={{ margin: 0 }}>🎁 FREE Applications Left: {candidateFreeAppsLeft()} / 10</h3><p style={{ margin: '6px 0 0' }}>You have applied for {candidateAppsCount()} job(s). After 10 FREE, pay ₦5,000 ONCE for 3 Months UNLIMITED.</p></>) : candidateHasActiveSub() ? (<><h3 style={{ margin: 0 }}>✅ UNLIMITED Active Until {candidateSub()?.candidateAccessUntil} - {candidateDaysLeft()} days left</h3></>) : (<><h3 style={{ margin: 0 }}>⛔ 10 FREE Used - Pay ₦5,000 for 3 Months UNLIMITED</h3><button className="btn-gold" style={{ marginTop: 10 }} onClick={() => { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); }}>Pay ₦5,000 - 3 Months Unlimited →</button></>)}</div>
+    {user?.role === 'candidate' && myCand && (<div className="section"><h2>My Profile - {myCand.name} (ID: {myCand.id})</h2>
+    <p>Phone: {myCand.phone} | Address: {myCand.address} | Email: {myCand.email} (🔒 Locked - cannot change, One email = One account)</p>
+    <p>Location: {myCand.location} | Education: {myCand.education} | Exp: {myCand.exp} | Skills: {myCand.skills} | Role: {myCand.role}</p>
+    <button className="btn-navy" onClick={() => setEditMyProfile({ ...myCand })}>✏️ Edit My Profile</button>
+    {editMyProfile && (<div style={{ border: '3px solid #0B2C4A', padding: 14, borderRadius: 8, marginTop: 12 }}>
+      <h3>✏️ Edit My Records - Every Change Is Recorded In Archive</h3>
+      <p style={{ fontSize: 13, color: '#DC3545', fontWeight: 700 }}>⚠️ Every login + every change is recorded: old vs new, who, when. If you change skills to scam an employer, Super Admin will see it.</p>
+      <label>Full Name</label><input value={editMyProfile.name || ''} onChange={e => setEditMyProfile({ ...editMyProfile, name: e.target.value })} />
+      <label>Email - LOCKED</label><input value={editMyProfile.email || ''} disabled style={{ background: '#F0F0F0', color: '#888' }} />
+      <label>Phone / WhatsApp *</label><input value={editMyProfile.phone || ''} onChange={e => setEditMyProfile({ ...editMyProfile, phone: e.target.value })} />
+      <label>Address *</label><input value={editMyProfile.address || ''} onChange={e => setEditMyProfile({ ...editMyProfile, address: e.target.value })} />
+      <label>Location</label><input value={editMyProfile.location || ''} onChange={e => setEditMyProfile({ ...editMyProfile, location: e.target.value })} />
+      <label>Education</label><input value={editMyProfile.education || ''} onChange={e => setEditMyProfile({ ...editMyProfile, education: e.target.value })} />
+      <label>Experience e.g. 3 yrs</label><input value={editMyProfile.exp || ''} onChange={e => setEditMyProfile({ ...editMyProfile, exp: e.target.value })} />
+      <label>Role / Skill Title</label><input value={editMyProfile.role || ''} onChange={e => setEditMyProfile({ ...editMyProfile, role: e.target.value })} />
+      <label>Skills</label><input value={editMyProfile.skills || ''} onChange={e => setEditMyProfile({ ...editMyProfile, skills: e.target.value })} />
+      <label>My Password - Change if you want</label><input value={editMyProfile.password || ''} onChange={e => setEditMyProfile({ ...editMyProfile, password: e.target.value })} placeholder="Leave same if you don't want to change" />
+      <label>Visibility</label><select value={editMyProfile.visibility || 'public'} onChange={e => setEditMyProfile({ ...editMyProfile, visibility: e.target.value })}><option value="public">🌍 Public - Employers can see my CV</option><option value="private">🔒 Private - Employers cannot see my CV</option></select>
+      <button className="btn-navy" style={{ marginTop: 10 }} onClick={saveMyProfile}>💾 Save My Changes - Recorded In Archive</button>
+      <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditMyProfile(null)}>Cancel</button>
+    </div>)}
+    <div style={{ background: candidateFreeAppsLeft() > 0 ? '#E6F4EA' : candidateHasActiveSub() ? '#E6F4EA' : '#FFF3CD', border: candidateFreeAppsLeft() > 0 || candidateHasActiveSub() ? '2px solid #0E7A3E' : '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16, marginTop: 16 }}>{candidateFreeAppsLeft() > 0 ? (<><h3 style={{ margin: 0 }}>🎁 FREE Applications Left: {candidateFreeAppsLeft()} / 10</h3><p style={{ margin: '6px 0 0' }}>You have applied for {candidateAppsCount()} job(s). After 10 FREE, pay ₦5,000 ONCE for 3 Months UNLIMITED.</p></>) : candidateHasActiveSub() ? (<><h3 style={{ margin: 0 }}>✅ UNLIMITED Active Until {candidateSub()?.candidateAccessUntil} - {candidateDaysLeft()} days left</h3></>) : (<><h3 style={{ margin: 0 }}>⛔ 10 FREE Used - Pay ₦5,000 for 3 Months UNLIMITED</h3><button className="btn-gold" style={{ marginTop: 10 }} onClick={() => { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); }}>Pay ₦5,000 - 3 Months Unlimited →</button></>)}</div>
     <p style={{ fontSize: 14, color: '#6B7280' }}>Visibility: <b>{myCand.visibility === 'private' ? '🔒 Private (Employers cannot see your CV)' : '🌍 Public (Employers can see your CV)'}</b> | CV Status: <b>{(myCand.cvVersions || []).length ? (myCand.cvVersions[myCand.cvVersions.length - 1].name + ' - CURRENT') : '❌ No CV Uploaded Yet'}</b></p>
     <h3>📤 Upload / Replace CV</h3><input type="file" accept=".pdf,.doc,.docx" onChange={e => setSelectedFile(e.target.files[0])} /><button className="btn-navy" onClick={() => uploadCV(myCand.id)} disabled={!selectedFile}>Upload CV</button>{uploadStatus && <p style={{ color: '#0E7A3E', fontWeight: 700 }}>{uploadStatus}</p>}
     <h3>📩 My Applications - {candidateAppsCount()} Total</h3>{(applicationsDB || []).filter(a => a.candidateEmail === user.email).map(a => (<div key={a.id} style={{ border: '1px solid #DDD', padding: 10, marginBottom: 8, borderRadius: 6 }}><b>{a.jobTitle} - {a.company}</b> - Status: <b>{a.status}</b> - {a.date}</div>))}
     <button className="btn-navy" onClick={() => { window.location.href = '/jobs'; }}>Browse Jobs →</button></div>)}
 {/* ===== PART 6 - BIT 1/4 - END - Next is BIT 2/4 ===== */}
+
 
 {/* ===== PART 6 - BIT 2/4 - START - Employer Dashboard + Admin Tabs + Edit Forms ===== */}
     {user?.role === 'employer' && currentEmployer && (<div className="section"><h2>My Company - {currentEmployer.name}</h2>
@@ -1172,7 +1246,7 @@ function App() {
     {adminTab === 'archive' && (<div>
     <div style={{ border: '3px solid #D4AF37', padding: 14, borderRadius: 8, marginBottom: 16, background: '#FFF8E1' }}>
       <h3 style={{ margin: 0 }}>📥 SUPER Backup - Any Period To Any Period</h3>
-      <p style={{ fontSize: 13 }}>Sends ARCHIVE BACKUP FILES FROM [DATE] TO [DATE] to Super Admin email. Once sent, that period is deleted from site storage to create space. Keep the email - it IS your evidence. Auto Backup: Every 7 days.</p>
+      <p style={{ fontSize: 13 }}>Sends ARCHIVE BACKUP FILES FROM [DATE] TO [DATE] to Super Admin email. Once CONFIRMED sent, that period is deleted from site storage to create space. Keep the email - it IS your evidence. Auto Backup: Every 7 days.</p>
       <p style={{ fontSize: 13 }}>Last Auto Backup: <b>{lastArchiveBackupAt || 'Never - will auto-send on load if 7+ days'}</b></p>
       <label>From Date</label><input type="date" value={backupFrom} onChange={e => setBackupFrom(e.target.value)} />
       <label>To Date</label><input type="date" value={backupTo} onChange={e => setBackupTo(e.target.value)} />
@@ -1189,6 +1263,10 @@ function App() {
     </tbody></table>
     <h4 style={{ marginTop: 20 }}>Edit History - Old vs New Salary / Description - Proves Scam Intent</h4>
     {(jobEditHistory || []).slice(0, 10).map((h, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}><b>{h.jobTitle} - {h.company}</b> - {h.editedAt} by {h.editedBy}<br />Old Salary: {h.oldSalary} → New Salary: {h.newSalary}<br />Old Desc: {(h.oldDesc || '').slice(0, 120)}<br />New Desc: {(h.newDesc || '').slice(0, 120)}</p>))}
+    <h4 style={{ marginTop: 20 }}>Candidate Profile Changes - Every Login To Change Recorded</h4>
+    {(candidateEditHistory || []).slice(0, 20).map((h, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}><b>{h.candidateName} - {h.candidateEmail}</b> - {h.editedAt} by {h.editedBy}<br />Phone: {h.oldPhone} → {h.newPhone} | Address: {h.oldAddress} → {h.newAddress} | Location: {h.oldLocation} → {h.newLocation}<br />Skills: {h.oldSkills} → {h.newSkills} | Role: {h.oldRole} → {h.newRole} | Visibility: {h.oldVisibility} → {h.newVisibility} | Password Changed: {h.passwordChanged}</p>))}
+    <h4>Candidate Logins - {(candidateLoginLogs || []).length} Total</h4>
+    {(candidateLoginLogs || []).slice(0, 20).map((l, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}><b>{l.candidateName}</b> - {l.candidateEmail} - Login: {l.loginAt}</p>))}
     <h4 style={{ marginTop: 20 }}>Deleted Employers - {(employerArchive || []).length}</h4>
     {(employerArchive || []).map((e, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}><b>{e.name}</b> - {e.email} - ID: {e.idType} - ****{String(e.idNumber || '').slice(-4)} - Deleted: {e.archivedAt} by {e.archivedBy}</p>))}
     <h4>Deleted Candidates - {(candidateArchive || []).length}</h4>
