@@ -495,20 +495,8 @@ function App() {
 
  // PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
 // JobSkillsNigeria.com - 10 FREE, Then ₦5,000 / 3 Months Unlimited
-// REAL PAYSTACK - Public Key lives in Part 1 ONLY. Do NOT re-declare it here.
-// Secret Key stays in Backend ONLY.
-// CORRECTED: useEffect guarded + Pay Again button. No "No Payment Found" on normal load.
-
-const loadPaystackScript = () => {
-  return new Promise((resolve) => {
-    if (window.PaystackPop) return resolve(true);
-    const s = document.createElement('script');
-    s.src = 'https://js.paystack.co/v1/inline.js';
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-};
+// REAL PAYSTACK - Secret Key stays in Backend ONLY.
+// CLEANED: Paystack NEW TAB ONLY - NO POPUP. Popup code deleted.
 
   const uploadCV = (cid) => {
     if (!selectedFile) return showError('No File Selected', 'Choose CV first.', 'Back', '/login');
@@ -649,16 +637,15 @@ const loadPaystackScript = () => {
   const clearExpiredTracks = () => { let removed = 0; let removedAct = 0; const newCands = (candidates || []).map(c => { const kept = (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)); removed += (c.cvViews || []).length - kept.length; return { ...c, cvViews: kept }; }); const keptActs = (activities || []).filter(a => !isOlderThan14Days(a.date)); removedAct = (activities || []).length - keptActs.length; setCandidates(newCands); setActivities(keptActs); addActivity('Admin cleared expired tracks - ' + removed + ' old CV views + ' + removedAct + ' old activities removed (older than 14 days)'); showSuccess('Expired tracks cleared: ' + removed + ' old CV views + ' + removedAct + ' old activities removed. Recent (under 14 days) kept.'); };
   const backupLoginLogs = () => { if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can backup Login Archive.', 'Back', '/login'); const now = new Date(); const mm = String(now.getMonth() + 1).padStart(2, '0'); const yyyy = now.getFullYear(); const fileName = 'archive_' + mm + '_' + yyyy + '.txt'; let text = 'JOBSKILLSNIGERIA - ADMIN LOGIN / LOGOUT + PAGE VISITS ARCHIVE - ' + mm + '/' + yyyy + '\nTotal Login Logs: ' + loginLogs.length + ' | Total Page Visits: ' + adminPageLogs.length + '\n\n--- LOGIN / LOGOUT (by Email) ---\n'; loginLogs.forEach((l, i) => { text += (i + 1) + '. ' + l.name + ' | ' + l.email + ' | ' + l.role + ' | LOGIN: ' + l.loginAt + ' | LOGOUT: ' + (l.logoutAt || 'Still Logged In') + '\n'; }); text += '\n--- ADMIN PAGE VISITS (by Email) ---\n'; adminPageLogs.forEach((p, i) => { text += (i + 1) + '. ' + p.email + ' | ' + p.name + ' | Visited: ' + p.page + ' | ' + p.time + '\n'; }); const blob = new Blob([text], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); addActivity('Super Admin backed up Admin Login Archive to \\data\\archive\\' + mm + '\\' + yyyy + ' - ' + fileName + ' - ' + loginLogs.length + ' logins + ' + adminPageLogs.length + ' page visits'); setLoginLogs(prev => prev.slice(-200)); setAdminPageLogs(prev => prev.slice(-200)); showSuccess('Backup downloaded: ' + fileName + ' - Save it to \\data\\archive\\' + mm + '\\' + yyyy + ' - Most recent 200 kept on screen. Full history is in the file, never deleted.'); };
 
-  // ===== PAYSTACK - NEW TAB + VERIFY BEGIN =====
-  // CORRECTED: useEffect guarded - only auto-checks if ?reference= in URL or saved ref exists.
-  // Old code ran on EVERY load and showed "No Payment Found" on normal Dashboard load.
-  // Manual "I Have Paid" shows Pay Again → button, not Back.
+  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP BEGIN =====
+  // CLEANED: Popup code deleted. No PaystackPop, no openIframe, no loadPaystackScript, no PAYSTACK_PUBLIC_KEY.
+  // Flow ONLY: Backend /api/paystack/initialize -> authorization_url -> window.open in NEW TAB -> Redirect back -> Verify.
+  // useEffect guarded - only auto-checks if ?reference= in URL or saved ref exists. No "No Payment Found" on normal load.
   useEffect(() => { const params = new URLSearchParams(window.location.search); const hasRef = params.get('reference') || params.get('trxref'); const hasSaved = localStorage.getItem('jobskillsnigeria_pending_paystack_ref'); if (hasRef || hasSaved) checkPaystackReturn(true); }, []);
 
   const verifyPaystackPayment = async (reference, payerEmailOverride) => {
     const payerEmail = (payerEmailOverride || user?.email || reg.email || '').trim();
     const payerEmailLower = payerEmail.toLowerCase();
-    // Use saved paymentFor - live paymentFor is empty after Paystack redirect reload
     const savedPaymentFor = localStorage.getItem('jobskillsnigeria_pending_paystack_for') || '';
     const effectivePaymentFor = (paymentFor || savedPaymentFor || '');
     const isCandidate = effectivePaymentFor.includes('Candidate');
@@ -670,7 +657,6 @@ const loadPaystackScript = () => {
       if (!data || !data.success || Number(data.amount) !== amountNaira * 100) throw new Error('Verification failed - amount mismatch: expected ' + (amountNaira * 100) + ', got ' + data?.amount);
       const ref = reference;
       const until = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-      // Clear pending AFTER successful verify
       localStorage.removeItem('jobskillsnigeria_pending_paystack_ref');
       localStorage.removeItem('jobskillsnigeria_pending_paystack_email');
       localStorage.removeItem('jobskillsnigeria_pending_paystack_for');
@@ -700,9 +686,6 @@ const loadPaystackScript = () => {
     }
   };
 
-  // This runs when Paystack redirects back with ?reference= or ?trxref=
-  // Also runs when user clicks "I Have Paid - Verify" - uses saved ref
-  // CORRECTED: isAuto=true stays silent. Manual click shows Pay Again → button.
   const checkPaystackReturn = (isAuto = false) => {
     const params = new URLSearchParams(window.location.search);
     const ref = params.get('reference') || params.get('trxref');
@@ -719,18 +702,15 @@ const loadPaystackScript = () => {
     }
   };
 
+  // NEW TAB ONLY - NO POPUP - NO PaystackPop - NO openIframe - NO PAYSTACK_PUBLIC_KEY
   const payWithPaystack = async () => {
     const payerEmail = (user?.email || reg.email || '').trim();
-    const payerEmailLower = payerEmail.toLowerCase();
     if (!payerEmail) return showError('Login Required', 'Login or enter your email first.', 'Back', '/pricing');
-    if (!PAYSTACK_PUBLIC_KEY || PAYSTACK_PUBLIC_KEY.includes('PASTE_YOUR')) return showError('Paystack Not Set', 'Add your Live Public Key in PAYSTACK_PUBLIC_KEY in Part 1.', 'Back', '/pricing');
     const isCandidate = (paymentFor || '').includes('Candidate');
     const amountNaira = isCandidate ? 5000 : 10000;
     if (paying) return;
     setPaying(true);
     setTimeout(() => setPaying(false), 8000);
-
-    // STEP 1 - Try NEW TAB flow via backend
     try {
       const r = await fetch(API + '/api/paystack/initialize', {
         method: 'POST',
@@ -738,51 +718,23 @@ const loadPaystackScript = () => {
         body: JSON.stringify({ email: payerEmail, amount: amountNaira * 100, paymentFor: paymentFor, callback_url: window.location.origin + '/pricing?paystack_return=1' })
       });
       const data = await r.json().catch(() => ({}));
-      if (data?.authorization_url && data?.reference) {
-        localStorage.setItem('jobskillsnigeria_pending_paystack_ref', data.reference);
-        localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
-        localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
-        window.open(data.authorization_url, '_blank');
-        setPaying(false);
-        showSuccess('Paystack opened in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify".');
-        return;
-      }
       if (data?.authorization_url) {
+        if (data?.reference) localStorage.setItem('jobskillsnigeria_pending_paystack_ref', data.reference);
         localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
         localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
+        // NEW TAB - full tab, not a popup. Never blocked like popup.
         window.open(data.authorization_url, '_blank');
         setPaying(false);
         showSuccess('Paystack opened in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify".');
         return;
       }
-    } catch (e) { console.log('Initialize failed, falling back to popup', e); }
-
-    // STEP 2 - Fallback: Popup (only if backend initialize is missing)
-    try {
-      const ok = await loadPaystackScript();
-      if (!ok || !window.PaystackPop) { setPaying(false); return showError('Paystack Failed', 'Could not load Paystack. Check internet and try again. If it still fails, contact Admin on ' + CONSULTANT_PHONE + ' - he can verify manually.', 'Back', '/pricing'); }
-      const handler = window.PaystackPop.setup({
-        key: PAYSTACK_PUBLIC_KEY,
-        email: payerEmail,
-        amount: amountNaira * 100,
-        currency: 'NGN',
-        ref: 'JSN-' + Date.now() + '-' + Math.floor(Math.random() * 100000),
-        metadata: { paymentFor: paymentFor, payerEmail: payerEmail },
-        callback: async function(response) {
-          localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
-          localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
-          await verifyPaystackPayment(response.reference, payerEmail);
-        },
-        onClose: function() { setPaying(false); }
-      });
-      handler.openIframe();
-      setPaying(false);
+      throw new Error(data?.error || 'No checkout URL from backend');
     } catch (e) {
       setPaying(false);
-      return showError('Paystack Blocked', 'Paystack popup was blocked. Allow popups for this site, or use Chrome and try again. If it still fails, contact Super Admin on ' + CONSULTANT_PHONE + ' - he can verify manually.', 'Back', '/pricing');
+      return showError('Paystack Could Not Start', 'Could not start Paystack checkout: ' + e.message + '. New Tab only, no popup.', 'Pay Again →', '/pricing');
     }
   };
-  // ===== PAYSTACK - NEW TAB + VERIFY END =====
+  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP END =====
 
   // End Part 4
 
