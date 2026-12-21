@@ -688,7 +688,8 @@ function App() {
       const v = await fetch(API + '/api/paystack/verify?reference=' + reference);
       const data = await v.json();
       if (!data || !data.success) return markAwaitVerification(data?.amount);
-      if (Number(data.amount) !== amountNaira * 100) return markAwaitVerification(Number(data.amount));
+      // CORRECTED: Accept EQUAL or GREATER - Paystack adds charges, e.g. ₦10,000 plan = ₦10,253.81 paid. Only reject if LESS than expected. Banks don't matter.
+      if (Number(data.amount) < amountNaira * 100) return markAwaitVerification(Number(data.amount));
       const ref = reference;
       localStorage.removeItem('jobskillsnigeria_pending_paystack_ref');
       localStorage.removeItem('jobskillsnigeria_pending_paystack_email');
