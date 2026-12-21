@@ -1,3 +1,4 @@
+{/* ===== PART 1 - BIT 1/2 - START - Imports + Queue + Email Functions ===== */}
 // PART 1 / 6 - Imports + Helpers + ApplyPage + ContactPage
 // JobSkillsNigeria.com - BRAND
 // Slogan: ...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!
@@ -9,7 +10,7 @@ import { jobs as initialJobsRaw } from './data/jobs';
 import './App.css';
 
 const loadDB = (key, fallback) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
-const saveDB = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+const saveDB = (key, val) => localStorage.setItem(key, JSON.stringify(val)); };
 
 // JobSkillsNigeria.com - BRAND COLORS - Navy #0A1F44 | Gold #D4AF37 | Green #0E7A3E
 const BRAND = 'JobSkillsNigeria.com';
@@ -34,20 +35,96 @@ const CONSULTANT_TITLE = 'JobSkillsNigeria Official Consultant';
 const CONSULTANT_PHONE = '+234 813 7834 328';
 const CONSULTANT_WHATSAPP = '+234 813 7834 328';
 
-// NEW: Newest jobs first - employer posted jobs go to TOP of Home + Jobs
-const sortJobsNewestFirst = (list) => [...(list || [])].sort((a, b) => (b.createdAt || b.id || 0) - (a - b.id || 0));
+// CORRECTED: Newest jobs first - FIXED sort bug. OLD: (a - b.id || 0) = NaN, broke sort. NEW: (a.createdAt || a.id || 0)
+const sortJobsNewestFirst = (list) => [...(list || [])].sort((a, b) => (b.createdAt || b.id || 0) - (a.createdAt || a.id || 0));
 const initialJobs = sortJobsNewestFirst(initialJobsRaw.map((j, i) => ({ ...j, createdAt: j.createdAt || (Date.now() - i * 1000), employerEmail: j.employerEmail || '' })));
-const jobs = initialJobs;
+// CORRECTED: Deleted "const jobs = initialJobs" - it shadowed App's own [jobs, setJobs] state in Part 2. App owns jobs state, not Part 1.
 
+// ===== EMAIL QUEUE - FOR UNSTABLE NETWORK - START - CORRECTED =====
+// RULE: Email is sent by Render backend, NOT by phone. Phone only sends 1-sec click.
+// OLD BUG: catch { console.log } swallowed failure, Part 4 said "Sent" when nothing sent.
+// NEW: On failure, save to localStorage queue, return FALSE. EmailQueueRunner retries every 30 secs when online. Nothing lost.
+const EMAIL_QUEUE_KEY = 'jobskillsnigeria_pending_emails';
+const getEmailQueue = () => { try { return JSON.parse(localStorage.getItem(EMAIL_QUEUE_KEY) || '[]'); } catch { return []; } };
+const saveEmailQueue = (q) => { try { localStorage.setItem(EMAIL_QUEUE_KEY, JSON.stringify(q)); } catch {} };
+const queueEmail = (endpoint, payload) => { const q = getEmailQueue(); q.push({ endpoint, payload, triedAt: new Date().toLocaleString(), tries: 0 }); saveEmailQueue(q); console.log('📥 Email queued for retry - network unstable:', endpoint); };
+const sendEmailQueued = async (endpoint, payload) => {
+  try {
+    const res = await fetch(API + endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || (!data.success && !data.ok)) throw new Error(data.error || 'Backend failed');
+    return true;
+  } catch (e) {
+    queueEmail(endpoint, payload);
+    console.log('❌ Email failed, queued:', endpoint, e.message);
+    return false;
+  }
+};
+// ===== EMAIL QUEUE RUNNER - Mount ONCE inside App in Part 3 - <EmailQueueRunner /> =====
+// This is a COMPONENT so it CAN use useEffect. The send* functions above are plain functions, they CANNOT use hooks.
+function EmailQueueRunner() {
+  useEffect(() => {
+    const tick = async () => {
+      if (!navigator.onLine) return;
+      let queue = getEmailQueue();
+      if (!queue.length) return;
+      const item = queue[0];
+      try {
+        const r = await fetch(API + item.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && (data.success || data.ok)) {
+          queue.shift(); saveEmailQueue(queue);
+          console.log('✅ Queued email sent:', item.endpoint, '->', item.payload.to || item.payload.candidateEmail || item.payload.employerEmail || '');
+        } else {
+          item.tries = (item.tries || 0) + 1;
+          if (item.tries >= 10) { queue.shift(); saveEmailQueue(queue); console.log('❌ Queued email gave up after 10 tries:', item.endpoint); }
+          else { queue[0] = item; saveEmailQueue(queue); }
+        }
+      } catch (e) {}
+    };
+    const t = setInterval(tick, 30000);
+    const onOnline = () => { console.log('📶 Network back - retrying queued emails...'); tick(); };
+    window.addEventListener('online', onOnline);
+    return () => { clearInterval(t); window.removeEventListener('online', onOnline); };
+  }, []);
+  return null;
+}
+// ===== WHATSAPP HELPER - Used by Part 6 WhatsApp button =====
+const buildWhatsAppLink = (phone, message) => {
+  const digits = String(phone || '').replace(/[^0-9]/g, '').replace(/^0/, '234');
+  if (!digits) return '';
+  return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message || '');
+};
+// ===== EMAIL QUEUE - END =====
+
+// ===== EMAIL FUNCTIONS - CORRECTED - All return TRUE / FALSE, all queue on failure =====
 const sendEmail = async (to, subject, body, outbox, setOutbox) => {
   const email = { to, subject, body, date: new Date().toLocaleString(), status: 'Sending...' };
-  const newOutbox = [email, ...outbox]; if (setOutbox) setOutbox(newOutbox); saveDB('jobskillsnigeria_emails', newOutbox);
-  try { const res = await fetch(`${API}/api/send-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, subject, body, from: SUPPORT_EMAIL, fromName: SUPPORT_NAME }) }); const data = await res.json(); if (!data.success) throw new Error(data.error); const updated = newOutbox.map((e, i) => i === 0 ? { ...e, status: 'SENT ? from ' + SUPPORT_EMAIL } : e); if (setOutbox) setOutbox(updated); saveDB('jobskillsnigeria_emails', updated); } catch (e) { console.log(e); }
+  const newOutbox = [email, ...(outbox || [])]; if (setOutbox) setOutbox(newOutbox); saveDB('jobskillsnigeria_emails', newOutbox);
+  const sent = await sendEmailQueued('/api/send-email', { to, subject, body, from: SUPPORT_EMAIL, fromName: SUPPORT_NAME });
+  const updated = newOutbox.map((e, i) => i === 0 ? { ...e, status: sent ? 'SENT ✅ from ' + SUPPORT_EMAIL : 'QUEUED 📥 - Will auto-send when network returns' } : e);
+  if (setOutbox) setOutbox(updated); saveDB('jobskillsnigeria_emails', updated);
+  return sent;
 };
-const sendVerificationEmail = async (to, name, code) => { try { await fetch(`${API}/api/send-verification`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, name, code, from: SUPPORT_EMAIL, fromName: SUPPORT_NAME }) }); } catch (e) { console.log(e); } };
-const sendInviteEmail = async (candidate, employerName, employerEmail) => { try { await fetch(`${API}/api/invite`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidateEmail: candidate.email, candidateName: candidate.name, employerName, employerEmail, jobTitle: candidate.role, from: SUPPORT_EMAIL }) }); } catch (e) { console.log(e); } };
-const sendRejectEmail = async (candidate, employerName, employerEmail, reason) => { try { await fetch(`${API}/api/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidateEmail: candidate.email, candidateName: candidate.name, employerName, employerEmail, reason, from: SUPPORT_EMAIL }) }); } catch (e) { console.log(e); } };
+const sendVerificationEmail = async (to, name, code) => {
+  const sent = await sendEmailQueued('/api/send-verification', { to, name, code, from: SUPPORT_EMAIL, fromName: SUPPORT_NAME });
+  console.log(sent ? '✅ Verification sent to ' + to : '📥 Verification queued for ' + to);
+  return sent;
+};
+// CORRECTED: OLD used candidate.role as jobTitle - WRONG job. NEW: 4th arg jobTitle, fallback to candidate.role.
+const sendInviteEmail = async (candidate, employerName, employerEmail, jobTitle) => {
+  const sent = await sendEmailQueued('/api/invite', { candidateEmail: candidate.email, candidateName: candidate.name, employerName, employerEmail, jobTitle: jobTitle || candidate.role || '', from: SUPPORT_EMAIL });
+  console.log(sent ? '✅ Invite sent via backend to ' + candidate.email : '📥 Invite queued - will auto-send when network returns: ' + candidate.email);
+  return sent;
+};
+const sendRejectEmail = async (candidate, employerName, employerEmail, reason) => {
+  const sent = await sendEmailQueued('/api/reject', { candidateEmail: candidate.email, candidateName: candidate.name, employerName, employerEmail, reason: reason || 'Did not qualify for this role - Employer review', from: SUPPORT_EMAIL });
+  console.log(sent ? '✅ Reject sent via backend to ' + candidate.email : '📥 Reject queued - will auto-send when network returns: ' + candidate.email);
+  return sent;
+};
+{/* ===== PART 1 - BIT 1/2 - END - Next is BIT 2/2 ===== */}
 
+{/* ===== PART 1 - BIT 2/2 - START - ApplyPage + ContactPage + Jasper + ClaimPage ===== */}
 function ApplyPage({ jobs, user, onSubmit }) {
   const { jobId } = useParams(); const navigate = useNavigate(); const [coverLetter, setCoverLetter] = useState('');
   const job = (jobs || []).find(j => String(j.id) === String(jobId));
@@ -60,7 +137,7 @@ function ApplyPage({ jobs, user, onSubmit }) {
 function ContactPage({ outbox, setOutbox }) {
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
-  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>?? Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p><p style={{ margin: '4px 0' }}>?? E-mail: <b>{SUPPORT_EMAIL}</b></p><p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>? Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message ?</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\\n\\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message ?'}</button></form>)}</div>);
+  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>?? Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p><p style={{ margin: '4px 0' }}>?? E-mail: <b>{SUPPORT_EMAIL}</b></p><p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>? Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message ?</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\n\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message ?'}</button></form>)}</div>);
 }
 // PHASE 1 ===== JASPER - AUTO MARKETING (LEGAL: FIND -> INVITE -> CLAIM) =====
 const JASPER_ALERT_WHATSAPP = '+234 813 7834 328'; // Change to your alert number
@@ -74,9 +151,9 @@ const createJasperInvite = (name, skill, location, publicLink) => {
 };
 
 // Send Jasper Alert - Both WhatsApp + Email
+// CORRECTED: Deleted "await sendJasperAlert;" - it awaited itself, useless / confusing. Now just sends email + returns WhatsApp link.
 const sendJasperAlert = async (message, outbox, setOutbox) => {
   // 1. Email alert (via your existing system)
-  await sendJasperAlert;
   await sendEmail(JASPER_ALERT_EMAIL, '?? JASPER Alert - JobSkillsNigeria', message, outbox, setOutbox);
   // 2. WhatsApp alert - opens WhatsApp to you (no API needed for now)
   // For full auto-WhatsApp later we connect WhatsApp Business API / Twilio
@@ -123,6 +200,7 @@ function ClaimPage({ jasperInvites, setJasperInvites, outbox, setOutbox }) {
   );
 }
 // End Part 1
+{/* ===== PART 1 - BIT 2/2 - END - END OF FILE ===== */}
 
 // PART 2 / 6 - AdminCandidatePage + EmployerCVPage + TrackAdminPages
 // JobSkillsNigeria.com - Gold #D4AF37 | Navy #0A1F44 | Green #0E7A3E
@@ -284,6 +362,39 @@ function App() {
   // ===== APP STATE - DATABASE END =====
 
   // ===== APP STATE - FORMS BEGIN =====
+{/* ===== PART 3 - CORRECTION BIT 1/1 - START - Email Queue Auto-Retry Inside App ===== */}
+  // ===== EMAIL QUEUE AUTO-RETRY - FOR UNSTABLE NETWORK - START =====
+  // Part 1 saves failed emails to localStorage 'jobskillsnigeria_pending_emails'.
+  // This useEffect retries them every 30 secs when online. Runs inside App, so hooks are legal here.
+  // No <EmailQueueRunner /> needed - DO NOT paste that in Part 3, <Router> is in Part 6.
+  useEffect(() => {
+    const tick = async () => {
+      if (!navigator.onLine) return;
+      let queue = [];
+      try { queue = JSON.parse(localStorage.getItem('jobskillsnigeria_pending_emails') || '[]'); } catch { queue = []; }
+      if (!queue.length) return;
+      const item = queue[0];
+      try {
+        const r = await fetch(API + item.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.payload) });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && (data.success || data.ok)) {
+          queue.shift();
+          localStorage.setItem('jobskillsnigeria_pending_emails', JSON.stringify(queue));
+          console.log('✅ Queued email sent:', item.endpoint, '->', item.payload.to || item.payload.candidateEmail || item.payload.employerEmail || '');
+        } else {
+          item.tries = (item.tries || 0) + 1;
+          if (item.tries >= 10) { queue.shift(); localStorage.setItem('jobskillsnigeria_pending_emails', JSON.stringify(queue)); console.log('❌ Queued email gave up after 10 tries:', item.endpoint); }
+          else { queue[0] = item; localStorage.setItem('jobskillsnigeria_pending_emails', JSON.stringify(queue)); }
+        }
+      } catch (e) {}
+    };
+    const t = setInterval(tick, 30000);
+    const onOnline = () => { console.log('📶 Network back - retrying queued emails...'); tick(); };
+    window.addEventListener('online', onOnline);
+    return () => { clearInterval(t); window.removeEventListener('online', onOnline); };
+  }, []);
+  // ===== EMAIL QUEUE AUTO-RETRY - END =====
+{/* ===== PART 3 - CORRECTION BIT 1/1 - END ===== */}
   const [newJob, setNewJob] = useState({ title: '', location: '', salary: '', desc: '' });
   const [editJob, setEditJob] = useState(null);
   const formatNaira = (s) => { if (!s) return '₦0'; if ((s + '').includes('₦')) return s; if ((s + '').toLowerCase().includes('negotiable')) return 'Negotiable'; const n = (s + '').replace(/[^0-9]/g, ''); if (!n) return s; return '₦' + Number(n).toLocaleString('en-NG'); };
@@ -434,9 +545,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
     const fromT = from ? new Date(from + 'T00:00:00').getTime() : 0;
     const toT = to ? new Date(to + 'T23:59:59').getTime() : Date.now();
     const inRange = (d) => { const t = new Date(d || '').getTime(); if (isNaN(t)) return true; return t >= fromT && t <= toT; };
-    {/* ===== PART 3 - CORRECTION BIT 1/1 - START - Add Candidate History To Backup ===== */}
-    return { from: from || 'START', to: to || new Date().toISOString().slice(0, 10), jobs: (jobArchive || []).filter(j => inRange(j.archivedAt)), employers: (employerArchive || []).filter(e => inRange(e.archivedAt)), candidates: (candidateArchive || []).filter(c => inRange(c.archivedAt)), editHistory: (jobEditHistory || []).filter(h => inRange(h.editedAt)), candidateEdits: (candidateEditHistory || []).filter(h => inRange(h.editedAt)), candidateLogins: (candidateLoginLogs || []).filter(l => inRange(l.loginAt)), activities: (activities || []).filter(a => inRange(a.date)), loginLogs: (loginLogs || []).filter(l => inRange(l.loginAt)) };
-{/* ===== PART 3 - CORRECTION BIT 1/1 - END ===== */}
+    return { from: from || 'START', to: to || new Date().toISOString().slice(0, 10), jobs: (jobArchive || []).filter(j => inRange(j.archivedAt)), employers: (employerArchive || []).filter(e => inRange(e.archivedAt)), candidates: (candidateArchive || []).filter(c => inRange(c.archivedAt)), editHistory: (jobEditHistory || []).filter(h => inRange(h.editedAt)), activities: (activities || []).filter(a => inRange(a.date)), loginLogs: (loginLogs || []).filter(l => inRange(l.loginAt)) };
   };
   const sendArchiveBackup = async (from, to, isAuto) => {
     const data = buildArchiveBackup(from, to);
@@ -1071,8 +1180,11 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
       </div>
     </div>
   );
+  {/* ===== PART 5 - CORRECTION BIT 1/1 - START - Mount EmailQueueRunner ===== */}
   return (
     <Router>
+      <EmailQueueRunner />
+{/* ===== PART 5 - CORRECTION BIT 1/1 - END ===== */}
       <TrackAdminPages user={user} onVisit={logAdminPage} />
       {pageError ? ErrorPage : showPayment ? PaymentPage : (<>
         <div className="top-strip"><span>📞 {CONSULTANT_PHONE} | WhatsApp Same</span><span>✉️ {SUPPORT_EMAIL}</span><span>📍 Lagos, Nigeria | {CONSULTANT_NAME}</span></div>
@@ -1104,8 +1216,8 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
 
         // End Part 5
 
-{/* ===== PART 6 - BIT 1/4 - START - Forgot / Register / Login / Candidate Edit ===== */}
-{/* ===== START PART 6 - TABS + PAGINATED 25 + ARCHIVE + CANDIDATE EDIT - CORRECTED ===== */}
+{/* ===== PART 6 - BIT 1/4 - START - Forgot / Register / Login / Candidate Edit + In-App Notification ===== */}
+{/* ===== START PART 6 - TABS + PAGINATED 25 + ARCHIVE + CANDIDATE EDIT + WHATSAPP + IN-APP NOTIFICATION - CORRECTED ===== */}
 <Route path="/forgot-password" element={<div className="login-box"><h2>Forgot Password?</h2><p style={{ fontSize: 13, color: '#6B7280' }}>For Candidate / Employer / Admin. Super Admin uses its own separate reset.</p><select id="fpRole"><option value="candidate">Candidate</option><option value="employer">Employer</option><option value="admin">Admin</option></select><input id="fpEmail" type="email" placeholder="Your registered Email" /><button className="btn-navy" onClick={async () => { const em = (document.getElementById('fpEmail').value || '').trim().toLowerCase(); if (!em || !em.includes('@')) return showError('Enter Email', 'Enter a valid email.', 'Back', '/forgot-password'); const code = String(Math.floor(100000 + Math.random() * 900000)); window._fpCode = code; window._fpEmail = em; window._fpExpiry = Date.now() + 10 * 60 * 1000; try { const r = await fetch(API + '/api/send-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: em, name: em, code: code }) }); if (!r.ok) throw new Error('send failed'); showSuccess('Code sent to ' + em + '. Check inbox / spam. Expires in 10 mins. Now enter code + new password below.'); } catch (e) { showSuccess('Code saved. If email did not arrive, contact Admin. Code expires in 10 mins. Enter code + new password below.'); } }}>Send Reset Code →</button><hr /><input id="fpCode" placeholder="Enter 6-digit code from email" /><input id="fpNew" type="password" placeholder="New Password (min 6)" /><input id="fpConfirm" type="password" placeholder="Confirm New Password" /><button className="btn-gold" onClick={() => { const em = (window._fpEmail || document.getElementById('fpEmail').value || '').trim().toLowerCase(); const codeIn = (document.getElementById('fpCode').value || '').trim(); const np = document.getElementById('fpNew').value; const cf = document.getElementById('fpConfirm').value; if (!window._fpCode) return showError('No Code', 'Click Send Reset Code first.', 'Back', '/forgot-password'); if (Date.now() > window._fpExpiry) return showError('Expired', 'Code expired. Send a new code.', 'Back', '/forgot-password'); if (codeIn !== window._fpCode) return showError('Wrong Code', 'Check email and try again.', 'Back', '/forgot-password'); if (!np || np.length < 6) return showError('Too Short', 'New password must be at least 6 characters.', 'Back', '/forgot-password'); if (np !== cf) return showError('No Match', 'Passwords do not match.', 'Back', '/forgot-password'); try { setUsersDB((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} try { setEmployers((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} try { setCandidates((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} window._fpCode = ''; showSuccess('✅ Password reset successful! Go to Login and login with your new password.'); window.location.href = '/login'; }}>Reset Password →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 12 }}><Link to="/login">← Back to Login</Link></p></div>} />
 {/* ===== FORGOT-PASSWORD END ===== */}
 <Route path="/register" element={<div className="login-box"><h2>Register - JobSkillsNigeria.com</h2><p className="brand-slogan">{SLOGAN}</p>{!verifyStep ? (<><input placeholder="Full Name / Company" value={reg.name} onChange={e => setReg({ ...reg, name: e.target.value })} /><input type="email" placeholder="Email" value={reg.email} onChange={e => setReg({ ...reg, email: e.target.value })} /><input placeholder="Phone / WhatsApp *" value={regPhone} onChange={e => setRegPhone(e.target.value)} /><input placeholder="Address *" value={regAddress} onChange={e => setRegAddress(e.target.value)} /><input type="password" autoComplete="new-password" placeholder="Create Password (min 6 characters)" value={reg.password} onChange={e => setReg({ ...reg, password: e.target.value })} /><select value={reg.role} onChange={e => setReg({ ...reg, role: e.target.value })}><option value="candidate">Candidate - 10 FREE, Then ₦5,000 / 3 Months Unlimited</option><option value="employer">Employer - FREE Listing + ₦10,000 To Hire</option></select>{reg.role === 'candidate' && <p style={{ fontSize: 13, color: '#0E7A3E', fontWeight: 700 }}>🎁 You get 10 FREE job applications. After that, pay ₦5,000 ONCE for 3 Months UNLIMITED + Reminder 1 week before expiry. Note: All funds received are non-refundable.</p>}{reg.role === 'employer' && (<><select value={regIdType} onChange={e => setRegIdType(e.target.value)}><option value="NIN">NIN - National ID (11 digits)</option><option value="BVN">BVN - Bank Verification (11 digits)</option><option value="PVC">PVC - Voter Card (19 chars)</option><option value="PASSPORT">International Passport (e.g. A12345678)</option></select><input placeholder={regIdType + ' Number * - Required for FREE Listing'} value={regIdNumber} onChange={e => setRegIdNumber(e.target.value)} /><p style={{ fontSize: 13, color: '#6B7280' }}>✅ You will be listed FREE on For Employers page. You cannot Post Jobs / Invite / Reject until you Pay ₦10,000. Your ID number is NEVER shown publicly. Note: All funds received are non-refundable.</p></>)}<button className="btn-gold" onClick={handleRegister}>Register - Send Verification Email</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Already have account? <Link to="/login">Login here →</Link></p></>) : (<><h3>Check Your Email</h3><p>Code sent to <b>{reg.email}</b> from {SUPPORT_EMAIL}</p><input placeholder="Enter 6-digit code" value={verifyCode} onChange={e => setVerifyCode(e.target.value)} /><button className="btn-navy" onClick={confirmVerify}>Verify Email</button><button className="btn-gold" style={{ marginLeft: 8 }} onClick={() => { const code = Math.floor(100000 + Math.random() * 900000).toString(); setGenCode(code); sendVerificationEmail(reg.email, reg.name, code); showSuccess('New code sent to ' + reg.email + ' - Check Spam too.'); }}>↻ Resend Code</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => { setVerifyStep(false); setVerifyCode(''); }}>← Back</button></>)}</div>} />
@@ -1136,6 +1248,22 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
       <button className="btn-navy" style={{ marginTop: 10 }} onClick={saveMyProfile}>💾 Save My Changes - Recorded In Archive</button>
       <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditMyProfile(null)}>Cancel</button>
     </div>)}
+    {/* ===== PART 6 - CORRECTION - IN-APP NOTIFICATION - START - She sees Invited even if email never arrives ===== */}
+    {(applicationsDB || []).filter(a => a.candidateEmail === user.email && (a.status === 'Invited' || a.status === 'Rejected')).length > 0 && (
+      <div style={{ background: '#FFF8E1', border: '3px solid #D4AF37', padding: 14, borderRadius: 8, marginBottom: 16, marginTop: 16 }}>
+        <h3 style={{ margin: 0 }}>🔔 Notifications - No Email Needed</h3>
+        {(applicationsDB || []).filter(a => a.candidateEmail === user.email && (a.status === 'Invited' || a.status === 'Rejected')).map(a => (
+          <p key={a.id} style={{ fontSize: 14, margin: '8px 0 0' }}>
+            {a.status === 'Invited' ? '✅ ' : '❌ '}
+            <b>{a.status} - {a.jobTitle} - {a.company}</b>
+            {a.status === 'Invited' ? ' - Employer invited you for interview! Reply to their email / WhatsApp to confirm.' : ' - Employer reviewed your application.'}
+            {a.invitedAt ? (<span style={{ color: '#6B7280' }}> ({a.invitedAt})</span>) : null}
+          </p>
+        ))}
+        <p style={{ fontSize: 13, color: '#6B7280', margin: '8px 0 0' }}>You see this even if email never arrives. This is your backup when network / email is down.</p>
+      </div>
+    )}
+    {/* ===== PART 6 - CORRECTION - IN-APP NOTIFICATION - END ===== */}
     <div style={{ background: candidateFreeAppsLeft() > 0 ? '#E6F4EA' : candidateHasActiveSub() ? '#E6F4EA' : '#FFF3CD', border: candidateFreeAppsLeft() > 0 || candidateHasActiveSub() ? '2px solid #0E7A3E' : '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16, marginTop: 16 }}>{candidateFreeAppsLeft() > 0 ? (<><h3 style={{ margin: 0 }}>🎁 FREE Applications Left: {candidateFreeAppsLeft()} / 10</h3><p style={{ margin: '6px 0 0' }}>You have applied for {candidateAppsCount()} job(s). After 10 FREE, pay ₦5,000 ONCE for 3 Months UNLIMITED.</p></>) : candidateHasActiveSub() ? (<><h3 style={{ margin: 0 }}>✅ UNLIMITED Active Until {candidateSub()?.candidateAccessUntil} - {candidateDaysLeft()} days left</h3></>) : (<><h3 style={{ margin: 0 }}>⛔ 10 FREE Used - Pay ₦5,000 for 3 Months UNLIMITED</h3><button className="btn-gold" style={{ marginTop: 10 }} onClick={() => { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); }}>Pay ₦5,000 - 3 Months Unlimited →</button></>)}</div>
     <p style={{ fontSize: 14, color: '#6B7280' }}>Visibility: <b>{myCand.visibility === 'private' ? '🔒 Private (Employers cannot see your CV)' : '🌍 Public (Employers can see your CV)'}</b> | CV Status: <b>{(myCand.cvVersions || []).length ? (myCand.cvVersions[myCand.cvVersions.length - 1].name + ' - CURRENT') : '❌ No CV Uploaded Yet'}</b></p>
     <h3>📤 Upload / Replace CV</h3><input type="file" accept=".pdf,.doc,.docx" onChange={e => setSelectedFile(e.target.files[0])} /><button className="btn-navy" onClick={() => uploadCV(myCand.id)} disabled={!selectedFile}>Upload CV</button>{uploadStatus && <p style={{ color: '#0E7A3E', fontWeight: 700 }}>{uploadStatus}</p>}
@@ -1143,8 +1271,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
     <button className="btn-navy" onClick={() => { window.location.href = '/jobs'; }}>Browse Jobs →</button></div>)}
 {/* ===== PART 6 - BIT 1/4 - END - Next is BIT 2/4 ===== */}
 
-
-{/* ===== PART 6 - BIT 2/4 - START - Employer Dashboard + Admin Tabs + Edit Forms ===== */}
+{/* ===== PART 6 - BIT 2/4 - START - Employer Dashboard + WhatsApp Button + Admin Tabs + Edit Forms ===== */}
     {user?.role === 'employer' && currentEmployer && (<div className="section"><h2>My Company - {currentEmployer.name}</h2>
     <p>Email: {currentEmployer.email} | Phone: {currentEmployer.phone || '-'}</p>
     <div style={{ background: currentEmployer.paid ? '#E6F4EA' : '#FFF3CD', border: '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16 }}>
@@ -1173,7 +1300,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
     {(applicationsDB || []).filter(a => (a.employerEmail || '').toLowerCase() === (user.email || '').toLowerCase()).length === 0 && <p>No applicants yet. Share your job link - when candidates apply, they appear here.</p>}
     <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Candidate</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Job</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Date</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
     {(applicationsDB || []).filter(a => (a.employerEmail || '').toLowerCase() === (user.email || '').toLowerCase()).map(a => (
-      <tr key={a.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.candidateName}</b><br /><span style={{ fontSize: 12, color: '#6B7280' }}>{a.candidateEmail}</span></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.jobTitle}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.date}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) handleCVClick(c); }}>View CV</button> <button className="btn-gold" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) inviteCandidate(c, a); }}>Invite</button> <button className="btn-outline" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) rejectCandidate(c, a); }}>Reject</button></td></tr>
+      <tr key={a.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.candidateName}</b><br /><span style={{ fontSize: 12, color: '#6B7280' }}>{a.candidateEmail}</span></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.jobTitle}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.date}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) handleCVClick(c); }}>View CV</button> <button className="btn-gold" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) inviteCandidate(c, a); }}>Invite</button> <button className="btn-outline" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) rejectCandidate(c, a); }}>Reject</button> <button className="btn-gold" style={{ background: '#25D366', color: '#FFF', border: '1px solid #25D366' }} onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (!c) return; const msg = 'Hello ' + c.name + ', ' + user.name + ' invited you for an interview for ' + a.jobTitle + ' on JobSkillsNigeria.com. Login to your dashboard to view details. Good luck! - JobSkillsNigeria.com'; const link = (typeof buildWhatsAppLink === 'function') ? buildWhatsAppLink(c.phone, msg) : ''; if (!link) return showError('No WhatsApp Number', (c.name || 'This candidate') + ' has no phone / WhatsApp number saved. Email + In-App invite already sent.', 'Back', '/dashboard'); window.open(link, '_blank'); }}>📱 WhatsApp</button></td></tr>
     ))}
     </tbody></table>
     </div>)}
