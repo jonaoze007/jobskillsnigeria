@@ -1,4 +1,4 @@
-{/* ===== PART 1 - BIT 1/2 - START - Imports + Queue + Email Functions ===== */}
+
 // PART 1 / 6 - Imports + Helpers + ApplyPage + ContactPage
 // JobSkillsNigeria.com - BRAND
 // Slogan: ...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!
