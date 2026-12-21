@@ -20,10 +20,8 @@ const C = { navy: '#0A1F44', gold: '#D4AF37', goldDark: '#B8962E', green: '#0E7A
 // FIXED: LIVE BACKEND - Was localhost, now Render. Never use localhost on live site.
 const API = 'https://jobskillsnigeria-email.onrender.com';
 
-// FIXED: REAL PAYSTACK - Public Key only. Secret Key NEVER goes in frontend.
-// Get it from: Paystack Dashboard > Settings > API Keys > Live Public Key
-// This Public Key is SAFE to show - Secret Key stays in Render Backend ONLY.
-const PAYSTACK_PUBLIC_KEY = 'pk_live_8617fc5f1a555b4888fff4ebc0bd749757779ced';
+// DELETED: PAYSTACK_PUBLIC_KEY - No longer needed. Part 4 uses NEW TAB ONLY via Backend /api/paystack/initialize.
+// Backend uses Secret Key. Frontend needs NO Paystack key. Popup code deleted.
 
 // SUPER ADMIN - REMAINS ME - DO NOT CHANGE
 const SUPER_ADMIN_EMAIL = 'jonaoze@gmail.com';
@@ -37,14 +35,14 @@ const CONSULTANT_PHONE = '+234 813 7834 328';
 const CONSULTANT_WHATSAPP = '+234 813 7834 328';
 
 // NEW: Newest jobs first - employer posted jobs go to TOP of Home + Jobs
-const sortJobsNewestFirst = (list) => [...(list || [])].sort((a, b) => (b.createdAt || b.id || 0) - (a.createdAt || a.id || 0));
+const sortJobsNewestFirst = (list) => [...(list || [])].sort((a, b) => (b.createdAt || b.id || 0) - (a - b.id || 0));
 const initialJobs = sortJobsNewestFirst(initialJobsRaw.map((j, i) => ({ ...j, createdAt: j.createdAt || (Date.now() - i * 1000), employerEmail: j.employerEmail || '' })));
 const jobs = initialJobs;
 
 const sendEmail = async (to, subject, body, outbox, setOutbox) => {
   const email = { to, subject, body, date: new Date().toLocaleString(), status: 'Sending...' };
   const newOutbox = [email, ...outbox]; if (setOutbox) setOutbox(newOutbox); saveDB('jobskillsnigeria_emails', newOutbox);
-  try { const res = await fetch(`${API}/api/send-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, subject, body, from: SUPPORT_EMAIL, fromName: SUPPORT_NAME }) }); const data = await res.json(); if (!data.success) throw new Error(data.error); const updated = newOutbox.map((e, i) => i === 0 ? { ...e, status: 'SENT ✅ from ' + SUPPORT_EMAIL } : e); if (setOutbox) setOutbox(updated); saveDB('jobskillsnigeria_emails', updated); } catch (e) { console.log(e); }
+  try { const res = await fetch(`${API}/api/send-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, subject, body, from: SUPPORT_EMAIL, fromName: SUPPORT_NAME }) }); const data = await res.json(); if (!data.success) throw new Error(data.error); const updated = newOutbox.map((e, i) => i === 0 ? { ...e, status: 'SENT ? from ' + SUPPORT_EMAIL } : e); if (setOutbox) setOutbox(updated); saveDB('jobskillsnigeria_emails', updated); } catch (e) { console.log(e); }
 };
 const sendVerificationEmail = async (to, name, code) => { try { await fetch(`${API}/api/send-verification`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, name, code, from: SUPPORT_EMAIL, fromName: SUPPORT_NAME }) }); } catch (e) { console.log(e); } };
 const sendInviteEmail = async (candidate, employerName, employerEmail) => { try { await fetch(`${API}/api/invite`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidateEmail: candidate.email, candidateName: candidate.name, employerName, employerEmail, jobTitle: candidate.role, from: SUPPORT_EMAIL }) }); } catch (e) { console.log(e); } };
@@ -53,16 +51,16 @@ const sendRejectEmail = async (candidate, employerName, employerEmail, reason) =
 function ApplyPage({ jobs, user, onSubmit }) {
   const { jobId } = useParams(); const navigate = useNavigate(); const [coverLetter, setCoverLetter] = useState('');
   const job = (jobs || []).find(j => String(j.id) === String(jobId));
-  if (!job) return (<div className="section"><h2>Job not found</h2><button className="btn-navy" onClick={() => navigate('/jobs')}>← Back to Jobs</button></div>);
-  if (!user) return (<div className="section"><h2>Login Required to Apply</h2><Link to="/login"><button className="btn-gold">Login / Register →</button></Link></div>);
-  if (user.role !== 'candidate') return (<div className="section"><h2>Candidates Only</h2><button className="btn-navy" onClick={() => navigate('/jobs')}>← Back to Jobs</button></div>);
-  return (<div className="section" style={{ maxWidth: 800, margin: '0 auto' }}><button onClick={() => navigate('/jobs')}>← Back to All Jobs</button><div className="card" style={{ borderLeft: '5px solid #D4AF37' }}><p style={{ color: '#D4AF37', fontWeight: 800 }}>APPLY FOR THIS JOB {job.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12, marginLeft: 8 }}>NEW</span>}</p><h2>{job.title}</h2><p><b>Company:</b> {job.company} | <b>Location:</b> {job.location} | <b>Salary:</b> {job.salary}</p><p>{job.desc || job.description || ''}</p></div><div className="card" style={{ marginTop: 20 }}><h3>Your Application</h3><p>Applying as: <b>{user.name} ({user.email})</b></p><label style={{ fontWeight: 700 }}>Cover Letter *</label><textarea rows={8} placeholder="Dear Hiring Manager..." value={coverLetter} onChange={e => setCoverLetter(e.target.value)} style={{ width: '100%', padding: 14, marginTop: 8 }} /><button className="btn-gold" style={{ width: '100%', marginTop: 12, padding: 16, fontSize: 19 }} onClick={() => onSubmit(job, coverLetter)}>Submit Application →</button><p style={{ fontSize: 13, color: '#6B7280', textAlign: 'center', marginTop: 10 }}>Note: First 10 applications FREE. After that ₦5,000 for 3 Months Unlimited. All funds received are non-refundable.</p></div></div>);
+  if (!job) return (<div className="section"><h2>Job not found</h2><button className="btn-navy" onClick={() => navigate('/jobs')}>? Back to Jobs</button></div>);
+  if (!user) return (<div className="section"><h2>Login Required to Apply</h2><Link to="/login"><button className="btn-gold">Login / Register ?</button></Link></div>);
+  if (user.role !== 'candidate') return (<div className="section"><h2>Candidates Only</h2><button className="btn-navy" onClick={() => navigate('/jobs')}>? Back to Jobs</button></div>);
+  return (<div className="section" style={{ maxWidth: 800, margin: '0 auto' }}><button onClick={() => navigate('/jobs')}>? Back to All Jobs</button><div className="card" style={{ borderLeft: '5px solid #D4AF37' }}><p style={{ color: '#D4AF37', fontWeight: 800 }}>APPLY FOR THIS JOB {job.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12, marginLeft: 8 }}>NEW</span>}</p><h2>{job.title}</h2><p><b>Company:</b> {job.company} | <b>Location:</b> {job.location} | <b>Salary:</b> {job.salary}</p><p>{job.desc || job.description || ''}</p></div><div className="card" style={{ marginTop: 20 }}><h3>Your Application</h3><p>Applying as: <b>{user.name} ({user.email})</b></p><label style={{ fontWeight: 700 }}>Cover Letter *</label><textarea rows={8} placeholder="Dear Hiring Manager..." value={coverLetter} onChange={e => setCoverLetter(e.target.value)} style={{ width: '100%', padding: 14, marginTop: 8 }} /><button className="btn-gold" style={{ width: '100%', marginTop: 12, padding: 16, fontSize: 19 }} onClick={() => onSubmit(job, coverLetter)}>Submit Application ?</button><p style={{ fontSize: 13, color: '#6B7280', textAlign: 'center', marginTop: 10 }}>Note: First 10 applications FREE. After that ?5,000 for 3 Months Unlimited. All funds received are non-refundable.</p></div></div>);
 }
 
 function ContactPage({ outbox, setOutbox }) {
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
-  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>📞 Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p><p style={{ margin: '4px 0' }}>✉️ E-mail: <b>{SUPPORT_EMAIL}</b></p><p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>✅ Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message →</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\n\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message →'}</button></form>)}</div>);
+  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>?? Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p><p style={{ margin: '4px 0' }}>?? E-mail: <b>{SUPPORT_EMAIL}</b></p><p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>? Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message ?</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\\n\\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message ?'}</button></form>)}</div>);
 }
 // PHASE 1 ===== JASPER - AUTO MARKETING (LEGAL: FIND -> INVITE -> CLAIM) =====
 const JASPER_ALERT_WHATSAPP = '+234 813 7834 328'; // Change to your alert number
@@ -79,7 +77,7 @@ const createJasperInvite = (name, skill, location, publicLink) => {
 const sendJasperAlert = async (message, outbox, setOutbox) => {
   // 1. Email alert (via your existing system)
   await sendJasperAlert;
-  await sendEmail(JASPER_ALERT_EMAIL, '🔔 JASPER Alert - JobSkillsNigeria', message, outbox, setOutbox);
+  await sendEmail(JASPER_ALERT_EMAIL, '?? JASPER Alert - JobSkillsNigeria', message, outbox, setOutbox);
   // 2. WhatsApp alert - opens WhatsApp to you (no API needed for now)
   // For full auto-WhatsApp later we connect WhatsApp Business API / Twilio
   const waLink = 'https://wa.me/2348137834328?text=' + encodeURIComponent('JASPER: ' + message);
@@ -94,15 +92,15 @@ function ClaimPage({ jasperInvites, setJasperInvites, outbox, setOutbox }) {
   const [agreed, setAgreed] = useState(false);
   const invite = (jasperInvites || []).find(i => i.id === inviteId);
 
-  if (!invite) return (<div className="section"><h2>Invite Not Found</h2><p>This claim link is invalid or expired.</p><Link to="/"><button className="btn-navy">← Back Home</button></Link></div>);
-  if (invite.status === 'CLAIMED') return (<div className="section"><h2>✅ Already Claimed</h2><p>{invite.name}, your profile is already live!</p><Link to="/candidates-page"><button className="btn-gold">View Candidates →</button></Link></div>);
+  if (!invite) return (<div className="section"><h2>Invite Not Found</h2><p>This claim link is invalid or expired.</p><Link to="/"><button className="btn-navy">? Back Home</button></Link></div>);
+  if (invite.status === 'CLAIMED') return (<div className="section"><h2>? Already Claimed</h2><p>{invite.name}, your profile is already live!</p><Link to="/candidates-page"><button className="btn-gold">View Candidates ?</button></Link></div>);
 
   return (
     <div className="section" style={{ maxWidth: 600, margin: '0 auto' }}>
-      <h2>Claim Your FREE Profile 🎉</h2>
+      <h2>Claim Your FREE Profile ??</h2>
       <div className="card" style={{ borderLeft: '5px solid #D4AF37' }}>
         <p>Hi <b>{invite.name}</b>, we saw you're open to <b>{invite.skill}</b> work in <b>{invite.location}</b>.</p>
-        <p>JobSkillsNigeria has employers looking for you. Claim your FREE Verified Profile — 1 minute.</p>
+        <p>JobSkillsNigeria has employers looking for you. Claim your FREE Verified Profile  1 minute.</p>
         <p style={{ fontSize: 14, color: '#6B7280' }}>Source: {invite.publicLink}</p>
       </div>
       <div className="card" style={{ marginTop: 16 }}>
@@ -118,7 +116,7 @@ function ClaimPage({ jasperInvites, setJasperInvites, outbox, setOutbox }) {
           setJasperInvites(updated); saveDB('jobskillsnigeria_jasper', updated);
           await sendJasperAlert(`New Talent Claimed Profile: ${invite.name} - ${invite.skill} in ${invite.location}`, outbox, setOutbox);
           navigate('/candidates-page');
-        }}>Claim My FREE Profile →</button>
+        }}>Claim My FREE Profile ?</button>
         <p style={{ fontSize: 13, color: '#888', textAlign: 'center' }}>We NEVER copy your photo without your permission. You control it.</p>
       </div>
     </div>
@@ -493,10 +491,10 @@ function App() {
   // End Part 3
 
 
- // PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
+// PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
 // JobSkillsNigeria.com - 10 FREE, Then ₦5,000 / 3 Months Unlimited
-// REAL PAYSTACK - Secret Key stays in Backend ONLY.
-// CLEANED: Paystack NEW TAB ONLY - NO POPUP. Popup code deleted.
+// FINAL - Paystack NEW TAB ONLY - NO POPUP. Popup code deleted from YOUR file.
+// Secret Key stays in Backend ONLY. Frontend needs NO Paystack key.
 
   const uploadCV = (cid) => {
     if (!selectedFile) return showError('No File Selected', 'Choose CV first.', 'Back', '/login');
@@ -637,10 +635,11 @@ function App() {
   const clearExpiredTracks = () => { let removed = 0; let removedAct = 0; const newCands = (candidates || []).map(c => { const kept = (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)); removed += (c.cvViews || []).length - kept.length; return { ...c, cvViews: kept }; }); const keptActs = (activities || []).filter(a => !isOlderThan14Days(a.date)); removedAct = (activities || []).length - keptActs.length; setCandidates(newCands); setActivities(keptActs); addActivity('Admin cleared expired tracks - ' + removed + ' old CV views + ' + removedAct + ' old activities removed (older than 14 days)'); showSuccess('Expired tracks cleared: ' + removed + ' old CV views + ' + removedAct + ' old activities removed. Recent (under 14 days) kept.'); };
   const backupLoginLogs = () => { if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can backup Login Archive.', 'Back', '/login'); const now = new Date(); const mm = String(now.getMonth() + 1).padStart(2, '0'); const yyyy = now.getFullYear(); const fileName = 'archive_' + mm + '_' + yyyy + '.txt'; let text = 'JOBSKILLSNIGERIA - ADMIN LOGIN / LOGOUT + PAGE VISITS ARCHIVE - ' + mm + '/' + yyyy + '\nTotal Login Logs: ' + loginLogs.length + ' | Total Page Visits: ' + adminPageLogs.length + '\n\n--- LOGIN / LOGOUT (by Email) ---\n'; loginLogs.forEach((l, i) => { text += (i + 1) + '. ' + l.name + ' | ' + l.email + ' | ' + l.role + ' | LOGIN: ' + l.loginAt + ' | LOGOUT: ' + (l.logoutAt || 'Still Logged In') + '\n'; }); text += '\n--- ADMIN PAGE VISITS (by Email) ---\n'; adminPageLogs.forEach((p, i) => { text += (i + 1) + '. ' + p.email + ' | ' + p.name + ' | Visited: ' + p.page + ' | ' + p.time + '\n'; }); const blob = new Blob([text], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); addActivity('Super Admin backed up Admin Login Archive to \\data\\archive\\' + mm + '\\' + yyyy + ' - ' + fileName + ' - ' + loginLogs.length + ' logins + ' + adminPageLogs.length + ' page visits'); setLoginLogs(prev => prev.slice(-200)); setAdminPageLogs(prev => prev.slice(-200)); showSuccess('Backup downloaded: ' + fileName + ' - Save it to \\data\\archive\\' + mm + '\\' + yyyy + ' - Most recent 200 kept on screen. Full history is in the file, never deleted.'); };
 
-  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP BEGIN =====
-  // CLEANED: Popup code deleted. No PaystackPop, no openIframe, no loadPaystackScript, no PAYSTACK_PUBLIC_KEY.
+  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - FINAL BEGIN =====
+  // FINAL: No PaystackPop, no openIframe, no loadPaystackScript, no PAYSTACK_PUBLIC_KEY.
   // Flow ONLY: Backend /api/paystack/initialize -> authorization_url -> window.open in NEW TAB -> Redirect back -> Verify.
-  // useEffect guarded - only auto-checks if ?reference= in URL or saved ref exists. No "No Payment Found" on normal load.
+  // Retry 2x for Render cold start - first fetch often fails with "Failed to fetch" when Render is asleep.
+  // useEffect guarded - only auto-checks if ?reference= in URL or saved ref exists.
   useEffect(() => { const params = new URLSearchParams(window.location.search); const hasRef = params.get('reference') || params.get('trxref'); const hasSaved = localStorage.getItem('jobskillsnigeria_pending_paystack_ref'); if (hasRef || hasSaved) checkPaystackReturn(true); }, []);
 
   const verifyPaystackPayment = async (reference, payerEmailOverride) => {
@@ -702,7 +701,7 @@ function App() {
     }
   };
 
-  // NEW TAB ONLY - NO POPUP - NO PaystackPop - NO openIframe - NO PAYSTACK_PUBLIC_KEY
+  // NEW TAB ONLY - NO POPUP - WITH RETRY FOR RENDER COLD START
   const payWithPaystack = async () => {
     const payerEmail = (user?.email || reg.email || '').trim();
     if (!payerEmail) return showError('Login Required', 'Login or enter your email first.', 'Back', '/pricing');
@@ -710,31 +709,37 @@ function App() {
     const amountNaira = isCandidate ? 5000 : 10000;
     if (paying) return;
     setPaying(true);
-    setTimeout(() => setPaying(false), 8000);
-    try {
-      const r = await fetch(API + '/api/paystack/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: payerEmail, amount: amountNaira * 100, paymentFor: paymentFor, callback_url: window.location.origin + '/pricing?paystack_return=1' })
-      });
-      const data = await r.json().catch(() => ({}));
-      if (data?.authorization_url) {
-        if (data?.reference) localStorage.setItem('jobskillsnigeria_pending_paystack_ref', data.reference);
-        localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
-        localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
-        // NEW TAB - full tab, not a popup. Never blocked like popup.
-        window.open(data.authorization_url, '_blank');
-        setPaying(false);
-        showSuccess('Paystack opened in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify".');
-        return;
+    setTimeout(() => setPaying(false), 15000);
+    let lastErr = '';
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const r = await fetch(API + '/api/paystack/initialize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: payerEmail, amount: amountNaira * 100, paymentFor: paymentFor, callback_url: window.location.origin + '/pricing?paystack_return=1' })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (data?.authorization_url) {
+          if (data?.reference) localStorage.setItem('jobskillsnigeria_pending_paystack_ref', data.reference);
+          localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
+          localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
+          // NEW TAB - full tab, not a popup. Never blocked like popup.
+          window.open(data.authorization_url, '_blank');
+          setPaying(false);
+          showSuccess('Paystack opened in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify".');
+          return;
+        }
+        throw new Error(data?.error || 'No checkout URL from backend');
+      } catch (e) {
+        lastErr = e.message;
+        console.log('Paystack initialize attempt ' + attempt + ' failed:', e.message, 'API=', API);
+        if (attempt === 1) await new Promise(res => setTimeout(res, 3000));
       }
-      throw new Error(data?.error || 'No checkout URL from backend');
-    } catch (e) {
-      setPaying(false);
-      return showError('Paystack Could Not Start', 'Could not start Paystack checkout: ' + e.message + '. New Tab only, no popup.', 'Pay Again →', '/pricing');
     }
+    setPaying(false);
+    return showError('Paystack Could Not Start', 'Could not reach backend: ' + lastErr + '. API used: ' + API + '. Check: 1) Backend is running on Render, 2) Backend has /api/paystack/initialize redeployed. New Tab only, no popup.', 'Pay Again →', '/pricing');
   };
-  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP END =====
+  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - FINAL END =====
 
   // End Part 4
 
