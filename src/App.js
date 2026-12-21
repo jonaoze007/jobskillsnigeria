@@ -1240,10 +1240,9 @@ function App() {
 {errorMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#DC3545', marginTop: 0 }}>{errorMsg.title}</h3><p>{errorMsg.message}</p><button className="btn-navy" onClick={() => { const link = errorMsg.link; setErrorMsg(null); if (link) window.location.href = link; }}>{errorMsg.button || 'OK'}</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setErrorMsg(null)}>Close</button></div></div>)}
 {successMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>✅ Success</h3><p>{successMsg}</p><button className="btn-navy" onClick={() => setSuccessMsg('')}>OK</button></div></div>)}
 
-</div>
+</>)}
 </Router>
 );
 }
-
 export default App;
 {/* ===== END PART 6 - CORRECTED - END OF REACT FILE ===== */}
