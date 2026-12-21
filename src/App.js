@@ -1235,7 +1235,6 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
     <h3>📤 Upload / Replace CV</h3><input type="file" accept=".pdf,.doc,.docx" onChange={e => setSelectedFile(e.target.files[0])} /><button className="btn-navy" onClick={() => uploadCV(myCand.id)} disabled={!selectedFile}>Upload CV</button>{uploadStatus && <p style={{ color: '#0E7A3E', fontWeight: 700 }}>{uploadStatus}</p>}
     <h3>📩 My Applications - {candidateAppsCount()} Total</h3>{(applicationsDB || []).filter(a => a.candidateEmail === user.email).map(a => (<div key={a.id} style={{ border: '1px solid #DDD', padding: 10, marginBottom: 8, borderRadius: 6 }}><b>{a.jobTitle} - {a.company}</b> - Status: <b>{a.status}</b> - {a.date}</div>))}
     <button className="btn-navy" onClick={() => { window.location.href = '/jobs'; }}>Browse Jobs →</button></div>)}
-{
     {user?.role === 'employer' && currentEmployer && (<div className="section"><h2>My Company - {currentEmployer.name}</h2>
     <p>Email: {currentEmployer.email} | Phone: {currentEmployer.phone || '-'}</p>
     <div style={{ background: currentEmployer.paid ? '#E6F4EA' : '#FFF3CD', border: '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16 }}>
