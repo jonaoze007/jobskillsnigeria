@@ -250,26 +250,19 @@ function EmployerCVPage({ candidates, user, applications, jobs, employers }) {
 
 // End Part 2
 
-// PART 3 / 6 - App State + Register / Login / CV Click - App STAYS OPEN
+// START PART 3 / 6 - App State + Register / Login / CV Click - App STAYS OPEN
 // JobSkillsNigeria.com - 10 FREE Applications, Then ₦5,000 / 3 Months Unlimited
-// SECURITY: No test logins, no hardcoded admin123 in login logic. Change SUPER_ADMIN_PASSWORD below.
+// SECURITY: No test logins, no hardcoded admin123 in login logic.
 
-// ============================================================
-// ⚠️ SUPER ADMIN INITIAL PASSWORD - READ THIS BEFORE LAUNCH ⚠️
-// ============================================================
+// ===== SUPER ADMIN PASSWORD BEGIN =====
 // Initial password is STILL "Admin123" for first-time setup ONLY.
-// SUPER ADMIN MUST CHANGE IT IMMEDIATELY AFTER FIRST LOGIN:
-// 1. Login with Admin123
-// 2. Go to Menu > 🔐 Change Password
-// 3. Create a NEW strong password (min 10 chars, letters + numbers + symbols)
-// 4. The new password will be HASHED and saved. After that, "Admin123" will STOP working.
-// 5. If you forget the new password, use "Reset via jonaoze@gmail.com" - code goes ONLY to that email.
-// DO NOT launch the site with "Admin123" still active. Change it on Day 1 for protection.
+// SUPER ADMIN MUST CHANGE IT IMMEDIATELY AFTER FIRST LOGIN.
 // NEVER share this password in chat, screenshots, or GitHub.
-// ============================================================
+// ===== SUPER ADMIN PASSWORD END =====
 const SUPER_ADMIN_PASSWORD = 'Admin123';
 
 function App() {
+  // ===== APP STATE - DATABASE BEGIN =====
   const [candidates, setCandidates] = useState(() => loadDB('jobskillsnigeria_candidates', initialCandidates));
   const [employers, setEmployers] = useState(() => loadDB('jobskillsnigeria_employers', initialEmployers));
   const [usersDB, setUsersDB] = useState(() => loadDB('jobskillsnigeria_users', []));
@@ -280,6 +273,9 @@ function App() {
   const [user, setUser] = useState(() => loadDB('jobskillsnigeria_session', null));
   const [jobs, setJobs] = useState(() => loadDB('jobskillsnigeria_jobs', initialJobs));
   const [jasperInvites, setJasperInvites] = useState(() => loadDB('jobskillsnigeria_jasper', []));
+  // ===== APP STATE - DATABASE END =====
+
+  // ===== APP STATE - FORMS BEGIN =====
   const [newJob, setNewJob] = useState({ title: '', location: '', salary: '', desc: '' });
   const [editJob, setEditJob] = useState(null);
   const formatNaira = (s) => { if (!s) return '₦0'; if ((s + '').includes('₦')) return s; if ((s + '').toLowerCase().includes('negotiable')) return 'Negotiable'; const n = (s + '').replace(/[^0-9]/g, ''); if (!n) return s; return '₦' + Number(n).toLocaleString('en-NG'); };
@@ -287,32 +283,41 @@ function App() {
   const [search, setSearch] = useState(''); const [jobSearch, setJobSearch] = useState('');
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [role, setRole] = useState('candidate');
   const [reg, setReg] = useState({ name: '', email: '', password: '', role: 'candidate' }); const [regPhone, setRegPhone] = useState(''); const [regAddress, setRegAddress] = useState('');
-  // EMPLOYER ID VERIFICATION - NIN / BVN / PVC / PASSPORT - Free Listing, Paid to Hire
+  // ===== APP STATE - FORMS END =====
+
+  // ===== EMPLOYER ID VERIFICATION BEGIN =====
+  // NIN / BVN / PVC / PASSPORT - Free Listing, Paid to Hire
   const [regIdType, setRegIdType] = useState('NIN'); const [regIdNumber, setRegIdNumber] = useState('');
   const checkIdNumber = (type, num) => { const n = (num || '').trim().toUpperCase(); if (type === 'NIN') return /^[0-9]{11}$/.test(n); if (type === 'BVN') return /^[0-9]{11}$/.test(n); if (type === 'PVC') return /^[A-Z0-9]{19}$/.test(n); if (type === 'PASSPORT') return /^[A-Z][0-9]{8}$/.test(n) || /^[A-Z0-9]{9}$/.test(n); return false; };
   const [verifyStep, setVerifyStep] = useState(false); const [verifyCode, setVerifyCode] = useState(''); const [genCode, setGenCode] = useState('');
+  // ===== EMPLOYER ID VERIFICATION END =====
+
+  // ===== APP STATE - EDIT / ADMIN BEGIN =====
   const [editCand, setEditCand] = useState(null); const [editEmp, setEditEmp] = useState(null);
   const [editAdmin, setEditAdmin] = useState(null);
   const [empProfile, setEmpProfile] = useState({ company: '', phone: '', location: '', about: '' });
   const [campaignTo, setCampaignTo] = useState('ALL'); const [campaignSubject, setCampaignSubject] = useState(''); const [campaignBody, setCampaignBody] = useState('');
   const [selectedFile, setSelectedFile] = useState(null); const [pageError, setPageError] = useState(null); const [successMsg, setSuccessMsg] = useState(''); const [uploadStatus, setUploadStatus] = useState('');
   const [showPayment, setShowPayment] = useState(false); const [paymentFor, setPaymentFor] = useState('Employer - ₦10,000 / 3 Months');
-  // FIXED: Card states DELETED - Real Paystack popup collects card. No cardName/cardNumber/cardExpiry/cardCvv here.
   const [paying, setPaying] = useState(false);
   const [newAdminName, setNewAdminName] = useState(''); const [newAdminEmail, setNewAdminEmail] = useState(''); const [newAdminPass, setNewAdminPass] = useState('');
   const [newEmpName, setNewEmpName] = useState(''); const [newEmpEmail, setNewEmpEmail] = useState(''); const [newEmpPass, setNewEmpPass] = useState(''); const [newEmpPhone, setNewEmpPhone] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [cvNotice, setCvNotice] = useState('');
-  // TABULATED ADMIN - NEW: Which Admin Tab is open. Default = Dashboard. Controls 6A + 6B Tabs.
   const [adminTab, setAdminTab] = useState('dashboard');
-  // CANDIDATE - 10 FREE APPLICATIONS, THEN ₦5,000 / 3 MONTHS UNLIMITED - Reminder 1 week before expiry
+  // ===== APP STATE - EDIT / ADMIN END =====
+
+  // ===== CANDIDATE SUBSCRIPTION HELPERS BEGIN =====
+  // 10 FREE Applications, Then ₦5,000 / 3 Months Unlimited - Reminder 1 week before expiry
   const candidateFreeAppsLeft = () => { if (!user || user.role !== 'candidate') return 999; const myApps = (applicationsDB || []).filter(a => a.candidateEmail === user.email); return Math.max(0, 10 - myApps.length); };
   const candidateAppsCount = () => { if (!user || user.role !== 'candidate') return 0; return (applicationsDB || []).filter(a => a.candidateEmail === user.email).length; };
   const candidateSub = () => { if (!user) return null; return candidates.find(c => (c.email || '').toLowerCase() === (user.email || '').toLowerCase()); };
   const candidateHasActiveSub = () => { const c = candidateSub(); if (!c?.candidatePaid) return false; if (!c?.candidateAccessUntil || c.candidateAccessUntil === '-') return false; return new Date(c.candidateAccessUntil) >= new Date(); };
   const candidateDaysLeft = () => { const c = candidateSub(); if (!c?.candidateAccessUntil || c.candidateAccessUntil === '-') return 999; return Math.ceil((new Date(c.candidateAccessUntil) - new Date()) / (1000 * 60 * 60 * 24)); };
   const candidateIsExpired = () => { const c = candidateSub(); if (!c?.candidatePaid) return false; if (!c?.candidateAccessUntil || c.candidateAccessUntil === '-') return false; return new Date(c.candidateAccessUntil) < new Date(); };
-  // PAGINATION - Admin Dashboard - 5 per page - No long scroll
+  // ===== CANDIDATE SUBSCRIPTION HELPERS END =====
+
+  // ===== PAGINATION BEGIN =====
   const [adminJobsPage, setAdminJobsPage] = useState(1);
   const [adminCandPage, setAdminCandPage] = useState(1);
   const [adminAppsPage, setAdminAppsPage] = useState(1);
@@ -325,15 +330,19 @@ function App() {
   const ADMIN_EMP_PER_PAGE = 5;
   const ADMIN_LOGIN_PER_PAGE = 5;
   const ADMIN_VISIT_PER_PAGE = 5;
-  // PAGINATION - Public Jobs Page (Home menu -> Jobs) - 25 per page
   const [jobsPage, setJobsPage] = useState(1);
   const JOBS_PER_PAGE = 25;
-  // ADMIN ONLY - Login / Logout Archive + Page Visits - Super Admin Only - NEVER deleted by Clear Tracks
+  // ===== PAGINATION END =====
+
+  // ===== ADMIN LOGS BEGIN =====
   const [loginLogs, setLoginLogs] = useState(() => loadDB('jobskillsnigeria_login_logs', []));
   const [adminPageLogs, setAdminPageLogs] = useState(() => loadDB('jobskillsnigeria_admin_pages', []));
   const prevUserRef = useRef(null);
   const isSuperAdmin = user?.email === SUPER_ADMIN_EMAIL || user?.role === 'super_admin';
   const isAdmin = user?.role === 'admin' || isSuperAdmin;
+  // ===== ADMIN LOGS END =====
+
+  // ===== EFFECTS - SAVE TO LOCALSTORAGE BEGIN =====
   useEffect(() => { const n = views + 1; setViews(n); saveDB('jobskillsnigeria_views', n); }, []);
   useEffect(() => { saveDB('jobskillsnigeria_candidates', candidates); }, [candidates]);
   useEffect(() => { saveDB('jobskillsnigeria_employers', employers); }, [employers]);
@@ -345,44 +354,62 @@ function App() {
   useEffect(() => { saveDB('jobskillsnigeria_login_logs', loginLogs); }, [loginLogs]);
   useEffect(() => { saveDB('jobskillsnigeria_admin_pages', adminPageLogs); }, [adminPageLogs]);
   useEffect(() => { saveDB('jobskillsnigeria_jasper', jasperInvites); }, [jasperInvites]);
-  // ADMIN ONLY - Auto log Login by EMAIL + Logout on existing Logout button (setUser(null))
+  // ===== EFFECTS - SAVE TO LOCALSTORAGE END =====
+
+  // ===== EFFECT - AUTO LOG ADMIN LOGIN / LOGOUT BEGIN =====
   useEffect(() => { const prev = prevUserRef.current; if (!prev && user && user.role === 'admin') { setLoginLogs(l => [...l, { id: Date.now(), name: user.name, email: user.email, role: user.role, loginAt: new Date().toLocaleString(), logoutAt: '' }]); } if (prev && !user && prev.role === 'admin') { setLoginLogs(l => { const copy = [...l]; for (let i = copy.length - 1; i >= 0; i--) { if ((copy[i].email || '').toLowerCase() === (prev.email || '').toLowerCase() && !copy[i].logoutAt) { copy[i] = { ...copy[i], logoutAt: new Date().toLocaleString() }; break; } } return copy; }); } prevUserRef.current = user; }, [user]);
   const logAdminPage = (visit) => { setAdminPageLogs(prev => [...prev, { id: Date.now() + Math.random(), ...visit }]); };
   useEffect(() => { setJobsPage(1); }, [jobSearch]);
-  // AUTO-CLEAR: Tracks older than 14 days disappear on load - runs once, only if any expired exist
+  // ===== EFFECT - AUTO LOG ADMIN LOGIN / LOGOUT END =====
+
+  // ===== EFFECT - AUTO CLEAR OLD TRACKS BEGIN =====
+  // Tracks older than 14 days disappear on load - runs once, only if any expired exist
   useEffect(() => { setCandidates(prev => { const hasExpired = (prev || []).some(c => (c.cvViews || []).some(v => isOlderThan14Days(v.date))); if (!hasExpired) return prev; return (prev || []).map(c => ({ ...c, cvViews: (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)) })); }); setActivities(prev => { const hasExpired = (prev || []).some(a => isOlderThan14Days(a.date)); if (!hasExpired) return prev; return (prev || []).filter(a => !isOlderThan14Days(a.date)); }); }, []);
-  // AUTO-SCROLL TO FOCUS - NEW: When Super Admin clicks Edit / Delete in any Tab, page scrolls to the form at top so you see it immediately. Works for 6A + 6B.
+  // ===== EFFECT - AUTO CLEAR OLD TRACKS END =====
+
+  // ===== EFFECT - AUTO SCROLL TO EDIT FORM BEGIN =====
+  // When Super Admin clicks Edit / Delete in any Tab, page scrolls to the form at top
   useEffect(() => { if (editEmp || editCand || editAdmin || editJob || pendingDelete) { setTimeout(() => { const el = document.getElementById('edit-form-top'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); }, 120); } }, [editEmp, editCand, editAdmin, editJob, pendingDelete]);
-  // AUTO-LOGOUT: Deleted / Suspended Admin loses access immediately - even if already logged in
+  // ===== EFFECT - AUTO SCROLL TO EDIT FORM END =====
+
+  // ===== EFFECT - AUTO LOGOUT DISABLED ADMIN BEGIN =====
+  // Deleted / Suspended Admin loses access immediately - even if already logged in
   useEffect(() => { if (!user || user.role !== 'admin') return; const stillThere = (usersDB || []).find(u => (u.email || '').toLowerCase() === (user.email || '').toLowerCase() && u.role === 'admin'); if (!stillThere) { setUser(null); setPageError({ title: 'Account Disabled', message: 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', actionText: 'Back to Home', actionLink: '/' }); return; } if (stillThere.suspended || stillThere.disabled) { setUser(null); setPageError({ title: 'Account Disabled', message: 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', actionText: 'Back to Home', actionLink: '/' }); } }, [usersDB, user?.email, user?.role]);
-  // FIXED: Functional update - old version used stale `activities` and could lose logs
+  // ===== EFFECT - AUTO LOGOUT DISABLED ADMIN END =====
+
+  // ===== HELPERS - ACTIVITY / ERROR / SUCCESS BEGIN =====
   const addActivity = (text) => { const a = { text, date: new Date().toLocaleString() }; setActivities(prev => [a, ...prev]); };
   const showError = (title, message, actionText, actionLink) => setPageError({ title, message, actionText, actionLink }); const clearError = () => setPageError(null);
   const showSuccess = (msg) => { setSuccessMsg(msg); setTimeout(() => setSuccessMsg(''), 7000); };
-    const filteredJobs = sortJobsNewestFirst((jobs || []).filter(j => { const emp = (employers || []).find(e => (e.email || '').toLowerCase() === (j.employerEmail || '').toLowerCase()); if (emp && (!emp.paid || !emp.canInvite || emp.suspended || (emp.accessUntil && emp.accessUntil !== '-' && new Date(emp.accessUntil) < new Date()))) return false; return ((j.title || '') + ' ' + (j.company || '') + ' ' + (j.location || '')).toLowerCase().includes((jobSearch || '').toLowerCase()); }));
+  // ===== HELPERS - ACTIVITY / ERROR / SUCCESS END =====
+
+  // ===== FILTERED JOBS / CANDIDATES BEGIN =====
+  const filteredJobs = sortJobsNewestFirst((jobs || []).filter(j => { const emp = (employers || []).find(e => (e.email || '').toLowerCase() === (j.employerEmail || '').toLowerCase()); if (emp && (!emp.paid || !emp.canInvite || emp.suspended || (emp.accessUntil && emp.accessUntil !== '-' && new Date(emp.accessUntil) < new Date()))) return false; return ((j.title || '') + ' ' + (j.company || '') + ' ' + (j.location || '')).toLowerCase().includes((jobSearch || '').toLowerCase()); }));
   const filtered = candidates.filter(c => { if (c.visibility === 'private' && user?.role !== 'admin' && user?.role !== 'super_admin' && user?.candidateId !== c.id) return false; if (!search.trim()) return true; return ((c.name || '') + ' ' + (c.role || '') + ' ' + (c.location || '')).toLowerCase().includes(search.toLowerCase()); });
   const myCand = candidates.find(c => c.id === user?.candidateId); const currentEmployer = employers.find(e => (e.email || '').toLowerCase() === (user?.email || '').toLowerCase()) || null;
   useEffect(() => { if (currentEmployer) setEmpProfile({ company: currentEmployer.name || '', phone: currentEmployer.phone || '', location: currentEmployer.location || 'Lagos', about: currentEmployer.about || '' }); }, [user?.email]);
   const isExpired = (emp) => { if (!emp?.accessUntil || emp.accessUntil === '-') return false; return new Date(emp.accessUntil) < new Date(); };
-  // FIXED: daysLeft - was Math.ceil(diff) / 86400000, now Math.ceil(diff / 86400000)
   const daysLeft = (emp) => { if (!emp?.accessUntil || emp.accessUntil === '-') return 999; return Math.ceil((new Date(emp.accessUntil) - new Date()) / (1000 * 60 * 60 * 24)); };
+  // ===== FILTERED JOBS / CANDIDATES END =====
+
+  // ===== HANDLE CV CLICK BEGIN =====
   const handleCVClick = (c) => {
     const hasCV = c.cvVersions && c.cvVersions.length > 0 && c.cvVersions.some(v => v.fileData && v.fileData !== 'real-upload' && v.fileData.length > 100);
     if (!hasCV) { setCvNotice('CV not uploaded yet!! - ' + c.name + ' has not uploaded a CV yet.'); setTimeout(() => setCvNotice(''), 6000); return; }
     setCvNotice('');
     if (!user) return showError('Login Required', 'Login as Approved Employer or Admin to view CV.', 'Login', '/login');
-    if (user.role === 'candidate' && user.candidateId !== c.id) return showError('Access Denied', 'Candidates cannot view other CVs.', 'Back', '/login');
-    if (user.role === 'candidate' && user.candidateId === c.id) { window.location.href = '/login'; return; }
+    if (user.role === 'candidate' && user.candidateId !== c.id) return showError('Access Denied', 'Candidates cannot view other CVs.', 'Back', '/dashboard');
+    if (user.role === 'candidate' && user.candidateId === c.id) { window.location.href = '/dashboard'; return; }
     if (isAdmin) { window.location.href = '/admin-candidate/' + c.id; return; }
     if (user.role === 'employer') {
       const emp = employers.find(e => (e.email || '').toLowerCase() === (user.email || '').toLowerCase());
       if (!emp) return showError('Not Found', 'Employer record not found. Register + Pay first. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
-      if (emp.suspended) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login');
+      if (emp.suspended) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/dashboard');
       if (!emp?.canInvite) return showError('Not Approved Yet', 'Pay ₦10,000 and wait for Admin approval. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
       if (isExpired(emp)) return showError('Subscription Expired', 'Your access expired on ' + emp.accessUntil + '. Renew ₦10,000 to continue viewing CVs. Note: All funds received are non-refundable.', 'Renew Now', '/pricing');
       const myJobIds = (jobs || []).filter(j => (j.employerEmail || '').toLowerCase() === (user.email || '').toLowerCase()).map(j => String(j.id));
       const appliedToMe = (applicationsDB || []).some(a => String(a.candidateId) === String(c.id) && myJobIds.indexOf(String(a.jobId)) !== -1);
-      if (!appliedToMe) return showError('Not Your Applicant', 'You can only view CVs of candidates who applied to YOUR job. Post a job first, let them apply.', 'Back', '/login');
+      if (!appliedToMe) return showError('Not Your Applicant', 'You can only view CVs of candidates who applied to YOUR job. Post a job first, let them apply.', 'Back', '/dashboard');
       const view = { employer: user.name, date: new Date().toLocaleString(), status: 'Reviewing - Reply within 2 weeks or assume Not Interested' };
       setCandidates(candidates.map(x => x.id === c.id ? { ...x, cvViews: [...(x.cvViews || []), view] } : x));
       addActivity('Employer ' + user.name + ' viewed CV of ' + c.name);
@@ -390,22 +417,37 @@ function App() {
       window.location.href = '/cv-only/' + c.id; return;
     }
   };
+  // ===== HANDLE CV CLICK END =====
+
+  // ===== HANDLE REGISTER BEGIN =====
+  // FIXED: Errors now go Back to /register (not /login) - because Register is now on its own page
   const handleRegister = () => {
-    if (!reg.name || !reg.email || !reg.password || !regPhone) return showError('Registration Incomplete', 'Fill Name, Email, Phone, Password.', 'Back', '/login');
+    if (!reg.name || !reg.email || !reg.password || !regPhone) return showError('Registration Incomplete', 'Fill Name, Email, Phone, Password.', 'Back', '/register');
     const newEmail = (reg.email || '').toLowerCase().trim();
     const exists = usersDB.find(u => (u.email || '').toLowerCase() === newEmail) || candidates.find(c => (c.email || '').toLowerCase() === newEmail) || employers.find(e => (e.email || '').toLowerCase() === newEmail);
     if (exists) return showError('Email Already Registered', 'Email ' + reg.email + ' already exists. One email = One account. Login instead.', 'Login', '/login');
-    if (reg.role === 'employer') { if (!regIdNumber || !checkIdNumber(regIdType, regIdNumber)) return showError('Invalid ID', regIdType + ' number is not correct format. NIN / BVN = 11 digits, PVC = 19 characters, Passport = e.g. A12345678. Check and try again.', 'Back', '/login'); const idUsed = (employers || []).some(e => (e.idNumber || '').toLowerCase() === regIdNumber.trim().toLowerCase()) || (usersDB || []).some(u => (u.idNumber || '').toLowerCase() === regIdNumber.trim().toLowerCase()); if (idUsed) return showError('ID Already Used', 'This ' + regIdType + ' number is already registered. One ID = One Employer account.', 'Back', '/login'); }
+    if (reg.role === 'employer') { if (!regIdNumber || !checkIdNumber(regIdType, regIdNumber)) return showError('Invalid ID', regIdType + ' number is not correct format. NIN / BVN = 11 digits, PVC = 19 characters, Passport = e.g. A12345678. Check and try again.', 'Back', '/register'); const idUsed = (employers || []).some(e => (e.idNumber || '').toLowerCase() === regIdNumber.trim().toLowerCase()) || (usersDB || []).some(u => (u.idNumber || '').toLowerCase() === regIdNumber.trim().toLowerCase()); if (idUsed) return showError('ID Already Used', 'This ' + regIdType + ' number is already registered. One ID = One Employer account.', 'Back', '/register'); }
     const code = Math.floor(100000 + Math.random() * 900000).toString(); setGenCode(code); setVerifyStep(true); sendVerificationEmail(reg.email, reg.name, code); showSuccess('Code sent to ' + reg.email);
   };
+  // ===== HANDLE REGISTER END =====
+
+  // ===== CONFIRM VERIFY BEGIN =====
+  // FIXED: After verify, you are already logged in, so go to /dashboard on its own page - NOT stay on /register
   const confirmVerify = () => {
-    if (verifyCode !== genCode) return showError('Wrong Code', 'Code incorrect. Check email.', 'Try Again', '/login');
+    if (verifyCode !== genCode) return showError('Wrong Code', 'Code incorrect. Check email.', 'Try Again', '/register');
     const newUser = { name: reg.name, email: reg.email, password: reg.password, role: reg.role, verified: true, idType: reg.role === 'employer' ? regIdType : '', idNumber: reg.role === 'employer' ? regIdNumber.trim() : '' };
     setUsersDB([...usersDB, newUser]);
     if (reg.role === 'candidate') { const nid = Date.now(); setCandidates([...candidates, { id: nid, name: reg.name, email: reg.email, phone: regPhone, address: regAddress, role: 'New Candidate', location: 'Lagos', education: 'To Update', exp: '0 yrs', skills: 'To Update', status: 'Available', visibility: 'public', disabled: false, flagged: false, cvViews: [], cvVersions: [], applications: [], candidatePaid: false, candidateAccessUntil: '-' }]); setUser({ role: 'candidate', email: reg.email, name: reg.name, candidateId: nid }); sendEmail(reg.email, 'JobSkillsNigeria - Welcome! You Have 10 FREE Applications', 'Hello ' + reg.name + ',\n\nWelcome to JobSkillsNigeria.com!\n\nYou have 10 FREE job applications.\nApply for any 10 jobs FREE.\n\nAfter your 10 FREE applications, pay just ₦5,000 ONCE to apply UNLIMITED for 3 Months.\nYou will get a reminder email 1 week before your 3 months expires.\n\nStart applying now: jobskillsnigeria.com/jobs\n\nGood luck!', outbox, setOutbox); }
     else { setEmployers([...employers, { id: Date.now(), name: reg.name, email: reg.email, password: reg.password, idType: regIdType, idNumber: regIdNumber.trim(), idVerified: true, listedFree: true, status: 'FREE LISTING - Pay To Post Jobs / Invite', canInvite: false, paid: false, accessUntil: '-', suspended: false, suspendReason: '' }]); setUser({ role: 'employer', email: reg.email, name: reg.name }); setPaymentFor('Employer - ₦10,000 / 3 Months'); setShowPayment(true); }
     addActivity('New ' + reg.role + ' registered: ' + reg.name + ' (' + reg.email + ')' + (reg.role === 'employer' ? ' - ' + regIdType + ' Verified - FREE LISTING' : '')); setVerifyStep(false); setRegIdNumber(''); showSuccess('Email verified! Welcome.' + (reg.role === 'employer' ? ' You are listed FREE. Pay ₦10,000 to Post Jobs / Invite. Note: All funds received are non-refundable.' : ' You have 10 FREE applications. After that ₦5,000 for 3 Months Unlimited. Note: All funds received are non-refundable.'));
+    // ===== AFTER VERIFY REDIRECT BEGIN =====
+    window.location.href = '/dashboard';
+    // ===== AFTER VERIFY REDIRECT END =====
   };
+  // ===== CONFIRM VERIFY END =====
+
+  // ===== HANDLE LOGIN BEGIN =====
+  // FIXED: After login succeeds, open /dashboard on its own page - NOT stay on /login
   const handleLogin = async () => {
     const emailLower = (email || '').toLowerCase().trim();
     const checkUser = usersDB.find(u => (u.email || '').toLowerCase() === emailLower);
@@ -413,34 +455,40 @@ function App() {
     const checkCand = candidates.find(c => (c.email || '').toLowerCase() === emailLower); if (checkCand?.disabled) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login');
     if (role === 'admin' && checkUser?.role === 'admin' && (checkUser.suspended || checkUser.disabled)) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login');
     if (role === 'admin' && checkUser && checkUser.role !== 'admin' && emailLower !== SUPER_ADMIN_EMAIL.toLowerCase()) return showError('Not An Admin', 'This email is not an Admin account.', 'Back', '/login');
-    // NEW: Employer checks - Suspended + Expired (Auto 3 months)
     const checkEmp = employers.find(e => (e.email || '').toLowerCase() === emailLower);
     if (role === 'employer' && checkEmp?.suspended) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login');
     if (role === 'employer' && checkEmp && checkEmp.accessUntil && checkEmp.accessUntil !== '-' && isExpired(checkEmp)) return showError('Subscription Expired', 'Your 3 months has elapsed on ' + checkEmp.accessUntil + '. Please renew ₦10,000 to login again. Note: All funds received are non-refundable.', 'Renew Now', '/pricing');
     const found = usersDB.find(u => (u.email || '').toLowerCase() === emailLower && u.password === password && u.role === role);
-    if (found) { if (found.role === 'admin' && (found.suspended || found.disabled)) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login'); const cand = candidates.find(c => (c.email || '').toLowerCase() === emailLower); setUser({ role: found.role, email: found.email, name: found.name, candidateId: cand?.id }); showSuccess('Welcome back, ' + found.name + '!'); return; }
-    // NEW: Employer password from Employers table - so Admin password change works
-    if (role === 'employer' && checkEmp && checkEmp.password && checkEmp.password === password) { setUser({ role: 'employer', email: checkEmp.email, name: checkEmp.name }); showSuccess('Welcome back, ' + checkEmp.name + '!'); return; }
-    // SUPER ADMIN LOGIN - Checks HASHED password first, then initial "Admin123" fallback
-    // INSTRUCTION: After first login, Super Admin MUST go to Menu > Change Password.
-    // Once changed, "Admin123" stops working and ONLY the new hashed password works.
+    // ===== LOGIN SUCCESS - NORMAL USER BEGIN =====
+    if (found) { if (found.role === 'admin' && (found.suspended || found.disabled)) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login'); const cand = candidates.find(c => (c.email || '').toLowerCase() === emailLower); setUser({ role: found.role, email: found.email, name: found.name, candidateId: cand?.id }); showSuccess('Welcome back, ' + found.name + '!'); window.location.href = '/dashboard'; return; }
+    // ===== LOGIN SUCCESS - NORMAL USER END =====
+    // ===== LOGIN SUCCESS - EMPLOYER FROM EMPLOYERS TABLE BEGIN =====
+    // Employer password from Employers table - so Admin password change works
+    if (role === 'employer' && checkEmp && checkEmp.password && checkEmp.password === password) { setUser({ role: 'employer', email: checkEmp.email, name: checkEmp.name }); showSuccess('Welcome back, ' + checkEmp.name + '!'); window.location.href = '/dashboard'; return; }
+    // ===== LOGIN SUCCESS - EMPLOYER FROM EMPLOYERS TABLE END =====
+    // ===== SUPER ADMIN LOGIN BEGIN =====
+    // Checks HASHED password first, then initial "Admin123" fallback
+    // After first login, Super Admin MUST go to Menu > Change Password. Once changed, "Admin123" stops working.
     if (emailLower === SUPER_ADMIN_EMAIL.toLowerCase()) {
       if (role !== 'super_admin') return showError('Wrong Role', 'This is a Super Admin email. Select Role = Super Admin to login. Admin cannot use Super Admin login.', 'Back', '/login');
       const storedHash = localStorage.getItem('jobskillsnigeria_super_admin_hash');
       if (storedHash) {
-        // Hashed password exists = Super Admin already changed it. Check hash, NOT Admin123.
         const typedHash = await hashPassword(password);
         if (typedHash !== storedHash) return showError('Login Failed', 'Email, password or role incorrect. If you forgot it, use Reset via jonaoze@gmail.com.', 'Try Again', '/login');
       } else {
-        // No hash yet = Still using initial Admin123. Allow it, but warn to change.
         if (password !== SUPER_ADMIN_PASSWORD) return showError('Login Failed', 'Email, password or role incorrect.', 'Try Again', '/login');
         showSuccess('⚠️ You are using the INITIAL password Admin123. Go to Menu > Change Password NOW for protection!');
       }
-      setUser({ role: 'super_admin', email, name: 'Super Admin - Jonathan Oze' }); return;
+      setUser({ role: 'super_admin', email, name: 'Super Admin - Jonathan Oze' });
+      // ===== AFTER LOGIN REDIRECT BEGIN =====
+      window.location.href = '/dashboard';
+      // ===== AFTER LOGIN REDIRECT END =====
+      return;
     }
-    // FIXED: Test logins DELETED - candidate@test.com / employer@test.com / admin@... no longer work
+    // ===== SUPER ADMIN LOGIN END =====
     showError('Login Failed', 'Email, password or role incorrect.', 'Try Again', '/login');
   };
+  // ===== HANDLE LOGIN END =====
 
   // End Part 3
 
