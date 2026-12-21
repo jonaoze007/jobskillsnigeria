@@ -259,6 +259,15 @@ function EmployerCVPage({ candidates, user, applications, jobs, employers }) {
 // ===== SUPER ADMIN PASSWORD END =====
 const SUPER_ADMIN_PASSWORD = 'Admin123';
 
+// CORRECTED: Added hashPassword - Part 3 used it in handleLogin but it was never defined anywhere. Without this, Render fails with "hashPassword is not defined" on Super Admin login.
+const hashPassword = async (pw) => {
+  try {
+    const enc = new TextEncoder().encode(pw || '');
+    const buf = await crypto.subtle.digest('SHA-256', enc);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return 'hash_' + (pw || ''); }
+};
+
 function App() {
   // ===== APP STATE - DATABASE BEGIN =====
   const [candidates, setCandidates] = useState(() => loadDB('jobskillsnigeria_candidates', initialCandidates));
@@ -770,9 +779,8 @@ function App() {
 // JobSkillsNigeria.com - 10 FREE, Then Candidate ₦5,000 / 3 Months Unlimited
 // Consultant: Jbryan Consulting & Co | Support@jobskillsnigeria.com | +234 813 7834 328
 // JASPER: Auto-Marketing | Alerts: jonaoze@gmail.com + WhatsApp 08137834328
-// FIXED: payWithPaystack REMOVED from Part 5 - lives ONLY in Part 4. No duplicate. PaymentPage Verify now calls checkPaystackReturn().
 
-  // ===== SUPER ADMIN - CHANGE PASSWORD FORM BEGIN =====
+  // === SUPER ADMIN - CHANGE PASSWORD FORM ===
   // This hashes the new password (SHA-256) and saves ONLY the hash.
   // After you change it once, the old password in Part 1 stops working.
   const [saCurrentPass, setSaCurrentPass] = useState('');
@@ -780,11 +788,7 @@ function App() {
   const [saConfirmPass, setSaConfirmPass] = useState('');
   const [saPassMsg, setSaPassMsg] = useState('');
 
-  const hashPassword = async (plain) => {
-    const enc = new TextEncoder().encode(plain);
-    const buf = await crypto.subtle.digest('SHA-256', enc);
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-  };
+  // CORRECTED: Deleted duplicate hashPassword here - it is already defined once in Part 3. Defining it twice = "Identifier 'hashPassword' has already been declared" and Render fails. Part 3 version is used.
 
   const changeSuperAdminPassword = async () => {
     if (!isSuperAdmin) return setSaPassMsg('⛔ Super Admin Only.');
@@ -824,9 +828,8 @@ function App() {
       </div>
     </div>
   );
-  // ===== SUPER ADMIN - CHANGE PASSWORD FORM END =====
 
-  // ===== SUPER ADMIN - FORGOT PASSWORD / RESET BEGIN - ONLY jonaoze@gmail.com =====
+  // === SUPER ADMIN - FORGOT PASSWORD / RESET - ONLY jonaoze@gmail.com ===
   const [resetStep, setResetStep] = useState(1);
   const [resetCodeSent, setResetCodeSent] = useState('');
   const [resetCodeInput, setResetCodeInput] = useState('');
@@ -887,20 +890,8 @@ function App() {
       </div>
     </div>
   );
-  // ===== SUPER ADMIN - FORGOT PASSWORD / RESET END =====
 
-  // ===== ERROR PAGE BEGIN =====
-  const ErrorPage = (<div style={{ maxWidth: 560, margin: '80px auto', textAlign: 'center', background: 'white', padding: 36, borderRadius: 8 }}><h1 style={{ fontSize: 64 }}>⚠️</h1><h2 style={{ color: C.navy }}>{pageError?.title || 'Error'}</h2><p style={{ color: C.muted, lineHeight: 1.7, fontSize: 18 }}>{pageError?.message || ''}</p><Link to={pageError?.actionLink || '/'}><button className="btn-gold" onClick={clearError}>{pageError?.actionText || 'Back'}</button></Link><br /><br /><button onClick={clearError}>Go Back</button></div>);
-  // ===== ERROR PAGE END =====
-
-  // ===== PAYSTACK IN PART 5 - DELETED - DO NOT RE-ADD =====
-  // payWithPaystack lives ONLY in Part 4. Part 5 had a duplicate that overwrote Part 4,
-  // opened new tab but saved NO reference / email / paymentFor, so verify could never work.
-  // DO NOT put payWithPaystack here again.
-
-  // ===== PAYMENT PAGE - NEW TAB BEGIN =====
-  // FIXED: Verify button now calls checkPaystackReturn() from Part 4 - actually verifies via backend, marks Paid.
-  // Old button just did window.location.href = '/dashboard' - never verified, Paid stayed NO.
+    const ErrorPage = (<div style={{ maxWidth: 560, margin: '80px auto', textAlign: 'center', background: 'white', padding: 36, borderRadius: 8 }}><h1 style={{ fontSize: 64 }}>⚠️</h1><h2 style={{ color: C.navy }}>{pageError?.title || 'Error'}</h2><p style={{ color: C.muted, lineHeight: 1.7, fontSize: 18 }}>{pageError?.message || ''}</p><Link to={pageError?.actionLink || '/'}><button className="btn-gold" onClick={clearError}>{pageError?.actionText || 'Back'}</button></Link><br /><br /><button onClick={clearError}>Go Back</button></div>);
   const PaymentPage = (
     <div style={{ minHeight: '100vh', background: C.light, padding: '24px 5%' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
@@ -916,12 +907,11 @@ function App() {
           </div>
           <div style={{ background: '#FFF3CD', padding: 12, borderRadius: 8, marginBottom: 16, textAlign: 'center', fontSize: 14, fontWeight: 700 }}>⚠️ DISCLAIMER: All funds received are non-refundable. Please confirm before paying.</div>
           <div style={{ background: '#E6F4EA', padding: 16, borderRadius: 8, marginBottom: 16, textAlign: 'center' }}>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>🔒 Paystack will open in a NEW TAB</p>
-            <p style={{ margin: '6px 0 0', fontSize: 14, color: '#555' }}>Card • Bank Transfer • USSD • Visa • Mastercard • Verve<br />Your card details go to Paystack only, never to JobSkillsNigeria.<br />After paying, come back here and click "I Have Paid - Verify".</p>
+            <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>🔒 You will pay inside Paystack's secure NEW TAB</p>
+            <p style={{ margin: '6px 0 0', fontSize: 14, color: '#555' }}>Card • Bank Transfer • USSD • Visa • Mastercard • Verve<br />Your card details go to Paystack only, never to JobSkillsNigeria.</p>
           </div>
           <p style={{ textAlign: 'center', fontSize: 15 }}>Paying as: <b>{user?.email || reg.email}</b></p>
-          <button className="btn-gold" style={{ width: '100%', fontSize: 20, padding: 16, marginTop: 10 }} onClick={payWithPaystack} disabled={paying}>{paying ? 'Opening Paystack in New Tab...' : paymentFor.includes('Candidate') ? 'Pay ₦5,000 in New Tab →' : 'Pay ₦10,000 in New Tab →'}</button>
-          <button className="btn-navy" style={{ width: '100%', fontSize: 18, padding: 14, marginTop: 10 }} onClick={() => { checkPaystackReturn(); }}>✅ I Have Paid - Verify & Go to Dashboard →</button>
+          <button className="btn-gold" style={{ width: '100%', fontSize: 20, padding: 16, marginTop: 10 }} onClick={payWithPaystack} disabled={paying}>{paying ? 'Opening Paystack in New Tab...' : paymentFor.includes('Candidate') ? 'Pay ₦5,000 Securely →' : 'Pay ₦10,000 Securely →'}</button>
           <button onClick={() => setShowPayment(false)} style={{ width: '100%', marginTop: 10, padding: 12 }}>← Cancel & Go Back</button>
           <p style={{ textAlign: 'center', fontSize: 14, color: '#888' }}>🔒 256-bit SSL Secured • Visa • Mastercard • Verve • Paystack</p>
           <p style={{ textAlign: 'center', fontSize: 13, color: '#888' }}>Questions? {CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}</p>
@@ -929,9 +919,6 @@ function App() {
       </div>
     </div>
   );
-  // ===== PAYMENT PAGE - NEW TAB END =====
-
-  // ===== RETURN + NAVBAR BEGIN =====
   return (
     <Router>
       <TrackAdminPages user={user} onVisit={logAdminPage} />
@@ -944,49 +931,26 @@ function App() {
         {user?.role === 'candidate' && candidateIsExpired() && <div style={{ background: '#FFE5E5', padding: 14, textAlign: 'center', fontWeight: 700 }}>⛔ EXPIRED: Your UNLIMITED access expired on {candidateSub()?.candidateAccessUntil}. <Link to="/pricing"><button className="btn-navy" onClick={() => setShowPayment(true)}>Renew Now ₦5,000</button></Link></div>}
         {user?.role === 'employer' && currentEmployer && daysLeft(currentEmployer) <= 7 && daysLeft(currentEmployer) >= 0 && <div style={{ background: '#FFF3CD', padding: 14, textAlign: 'center', fontWeight: 700 }}>⏰ REMINDER: Your access expires in {daysLeft(currentEmployer)} days ({currentEmployer.accessUntil}). Renew now. <Link to="/pricing"><button className="btn-gold">Renew ₦10,000</button></Link></div>}
         {user?.role === 'employer' && currentEmployer && isExpired(currentEmployer) && <div style={{ background: '#FFE5E5', padding: 14, textAlign: 'center', fontWeight: 700 }}>⛔ EXPIRED: Your access expired on {currentEmployer.accessUntil}. <Link to="/pricing"><button className="btn-gold">Renew Now ₦10,000</button></Link></div>}
-        {/* ===== ROUTES OPEN BEGIN ===== */}
         <Routes>
-          {/* ===== HOME BEGIN ===== */}
           <Route path="/" element={<><div className="hero"><div><p className="hero-eyebrow">TRUSTED RECRUITMENT • NIGERIA</p><h1>Find The Right Talent.<br />Find The <span>Right Job.</span></h1><p>Verified candidates, verified employers, real jobs in all 36 states + FCT.</p><p className="brand-slogan">{SLOGAN}</p><Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-gold">Browse 120+ Jobs →</button></Link> {user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-navy">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-navy">For Employers - ₦10,000</button></Link>)}<div className="stats"><div className="stat"><b>2,400+</b><br />Candidates</div><div className="stat"><b>350+</b><br />Employers</div><div className="stat"><b>1,200+</b><br />Jobs Filled</div></div></div><div className="hero-img-wrap"><img src="https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800" className="hero-img" alt="JobSkillsNigeria.com" /></div></div><div className="section"><h2>Featured Jobs - Most Recent First</h2>{filteredJobs.slice(0, 3).map(j => <div key={j.id} className="card" style={{ marginBottom: 14 }}><h4>{j.title} - {j.company} {j.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>NEW</span>}</h4><p>{j.location} | {formatNaira(j.salary)}</p><p style={{ fontSize: 14, color: '#6B7280' }}>{j.desc || j.description || ''}</p><button className="btn-gold" onClick={() => handleApplyClick(j)}>Apply Now</button> <Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-navy">View All Jobs</button></Link></div>)}</div><div className="cta-band"><h2>Are you an Employer? Hire verified talent in 7 days.</h2>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-white">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-white">Get Started - ₦10,000 →</button></Link>)}</div></>} />
-          {/* ===== HOME END ===== */}
-          {/* ===== ABOUT BEGIN ===== */}
           <Route path="/about" element={<div className="section"><h2>About JobSkillsNigeria.com</h2><p>JobSkillsNigeria.com is a Nigerian recruitment platform built for speed and trust.</p><p className="brand-slogan">{SLOGAN}</p><h3>Our Mission</h3><p>End job scams in Nigeria. Every job real, every candidate real.</p><ul><li>All candidates verified</li><li>All employers verified</li><li>Candidates get 10 FREE applications, then ₦5,000 for 3 Months Unlimited</li><li>Admin approves every employer</li></ul><div className="card" style={{ background: C.navy, color: 'white', marginTop: 20 }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>📞 Phone / WhatsApp: {CONSULTANT_PHONE}</p><p style={{ margin: '4px 0' }}>✉️ E-mail: {SUPPORT_EMAIL}</p></div></div>} />
-          {/* ===== ABOUT END ===== */}
-          {/* ===== HOW IT WORKS BEGIN ===== */}
           <Route path="/how-it-works" element={<div className="section"><h2>How It Works - 3 Steps</h2><div className="cards"><div className="card"><h4>For Candidates</h4><p>1. Register Free + Verify Email<br />2. Upload CV (old CVs auto-archived)<br />3. Apply 10 FREE, then ₦5,000 for 3 Months Unlimited + Track: Received → Review → Interview → Hired</p></div><div className="card"><h4>For Employers</h4><p>1. Register FREE with NIN / BVN / PVC / Passport - Listed FREE<br />2. Pay ₦10,000 + Admin Approves You<br />3. Post Jobs, View CV Only, Invite or Reject</p></div><div className="card"><h4>For Admin</h4><p>1. Approve Paid Employers Only<br />2. Manage records (Super Admin can Delete)<br />3. Bulk Email (Super Admin Only)</p></div></div></div>} />
-          {/* ===== HOW IT WORKS END ===== */}
-          {/* ===== JOBS PAGE BEGIN ===== */}
           <Route path="/jobs" element={<div className="section"><h2>Latest Jobs - {filteredJobs.length} Jobs - Most Recent First - Page {jobsPage} of {Math.max(1, Math.ceil(filteredJobs.length / JOBS_PER_PAGE))}</h2><input placeholder="🔍 Search jobs..." value={jobSearch} onChange={e => setJobSearch(e.target.value)} /><br />{filteredJobs.slice((jobsPage - 1) * JOBS_PER_PAGE, jobsPage * JOBS_PER_PAGE).map(j => <div key={j.id} className="card" style={{ marginBottom: 14 }}><h4>{j.title} - {j.company} {j.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>NEW</span>}</h4><p>{j.location} | {formatNaira(j.salary)}</p><p style={{ fontSize: 14, color: '#6B7280' }}>{j.desc || j.description || ''}</p><button className="btn-gold" onClick={() => handleApplyClick(j)}>Apply Now</button></div>)} {filteredJobs.length === 0 && <div className="card"><h4>No jobs found for "{jobSearch}"</h4><button className="btn-navy" onClick={() => setJobSearch('')}>Show All Jobs</button></div>}{filteredJobs.length > 0 && (<><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 16, alignItems: 'center' }}><button className="btn-navy" disabled={jobsPage === 1} onClick={() => setJobsPage(p => Math.max(1, p - 1))}>← Prev</button>{Array.from({ length: Math.ceil(filteredJobs.length / JOBS_PER_PAGE) }, (_, i) => i + 1).slice(Math.max(0, jobsPage - 3), Math.min(Math.ceil(filteredJobs.length / JOBS_PER_PAGE), jobsPage + 2)).map(n => <button key={n} onClick={() => setJobsPage(n)} style={{ background: n === jobsPage ? '#D4AF37' : '#0A1F44', color: 'white', border: 'none', padding: '10px 14px', borderRadius: 8, fontWeight: 700 }}>{n}</button>)}<button className="btn-navy" disabled={jobsPage >= Math.ceil(filteredJobs.length / JOBS_PER_PAGE)} onClick={() => setJobsPage(p => p + 1)}>Next →</button></div><p style={{ textAlign: 'center', fontSize: 13, color: '#6B7280' }}>Showing {(jobsPage - 1) * JOBS_PER_PAGE + 1} - {Math.min(jobsPage * JOBS_PER_PAGE, filteredJobs.length)} of {filteredJobs.length} jobs</p></>)}</div>} />
-          {/* ===== JOBS PAGE END ===== */}
-          {/* ===== APPLY / ADMIN-CANDIDATE / CV-ONLY / SUPER ADMIN PAGES BEGIN ===== */}
           <Route path="/apply/:jobId" element={<ApplyPage jobs={jobs} user={user} onSubmit={submitApplicationFromPage} />} />
           <Route path="/admin-candidate/:candId" element={<AdminCandidatePage candidates={candidates} setCandidates={setCandidates} user={user} />} />
           <Route path="/cv-only/:candId" element={<EmployerCVPage candidates={candidates} user={user} applications={applicationsDB} jobs={jobs} employers={employers} />} />
           <Route path="/change-super-password" element={!isSuperAdmin ? <div className="section"><h2>Super Admin Only</h2><Link to="/login"><button className="btn-navy">Login as Super Admin</button></Link></div> : SuperAdminPasswordForm} />
           <Route path="/reset-super-password" element={SuperAdminResetForm} />
-          {/* ===== APPLY / ADMIN-CANDIDATE / CV-ONLY / SUPER ADMIN PAGES END ===== */}
-          {/* ===== FOR CANDIDATES PAGE BEGIN ===== */}
           <Route path="/candidates-page" element={<div className="section"><h2>For Candidates - 10 FREE Applications</h2><p>Register, Upload CV, Apply 10 FREE, then ₦5,000 for 3 Months Unlimited. Track if Employer saw your CV.</p><p style={{ background: '#FFF8E1', padding: 12, borderRadius: 6, fontWeight: 700 }}>🎁 First 10 applications FREE. After that ₦5,000 ONCE for 3 Months Unlimited + Reminder 1 week before expiry.</p><p style={{ fontSize: 13, color: '#6B7280' }}>Note: All funds received are non-refundable.</p>{user?.role === 'candidate' ? (<Link to="/login"><button className="btn-navy">Go To My Profile →</button></Link>) : (<Link to="/login"><button className="btn-gold">Register FREE - Get 10 FREE Applications</button></Link>)}</div>} />
-          {/* ===== FOR CANDIDATES PAGE END ===== */}
-          {/* ===== FOR EMPLOYERS PAGE BEGIN ===== */}
           <Route path="/employers-page" element={<div className="section"><h2>For Employers - Hire in 7 Days</h2><p>Register FREE with NIN / BVN / PVC / Passport → Listed FREE below. Pay ₦10,000 to Post Jobs, Invite or Reject.</p><p style={{ fontSize: 13, color: '#6B7280' }}>Note: All funds received are non-refundable.</p>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<><div className="card" style={{ background: '#E6F4EA' }}><h3>✅ You Already Paid - Active Until {currentEmployer.accessUntil}</h3><p>Status: {currentEmployer.status} | {currentEmployer.canInvite ? 'Approved - You can post jobs + view CVs' : 'Paid - Waiting Admin Approval'}</p></div><Link to="/login"><button className="btn-navy">Go To My Employer Dashboard →</button></Link></>) : user?.role === 'employer' && currentEmployer && !currentEmployer.paid ? (<><div className="card" style={{ background: '#FFF3CD', border: '2px solid #D4AF37' }}><h3>🆓 You Are Listed FREE - {currentEmployer.idType || 'ID'} Verified ✅</h3><p>Status: {currentEmployer.status}</p><p>You cannot Post Jobs / Invite / Reject yet. Pay to unlock hiring.</p></div><Link to="/pricing"><button className="btn-gold">Pay ₦10,000 To Hire →</button></Link></>) : user?.role === 'employer' && currentEmployer && isExpired(currentEmployer) ? (<Link to="/pricing"><button className="btn-gold">Renew ₦10,000 - 3 Months →</button></Link>) : (<Link to="/pricing"><button className="btn-gold">See Pricing - ₦10,000 / 3 Months</button></Link>)}<h3 style={{ marginTop: 24 }}>🏢 Verified Employers - FREE Listing ({(employers || []).filter(e => !e.suspended).length})</h3><p style={{ color: '#6B7280' }}>These employers verified with NIN / BVN / PVC / Passport. ID numbers are NEVER shown publicly. FREE listing only — they cannot hire until they Pay + Admin Approves.</p>{(employers || []).filter(e => !e.suspended).map(e => <div key={e.id} className="card" style={{ marginBottom: 10 }}><b>{e.name}</b> - {e.location || 'Lagos'}<br /><small>🪪 {e.idType || 'ID'} Verified ✅ | {e.paid && e.canInvite ? '✅ PAID - Can Hire' : e.paid ? '⏳ PAID - Waiting Approval' : '🆓 FREE LISTING - Pay To Hire'}</small>{e.paid && e.canInvite ? <span style={{ background: '#E6F4EA', padding: '2px 8px', borderRadius: 4, marginLeft: 8 }}>Can Post Jobs</span> : <span style={{ background: '#FFF3CD', padding: '2px 8px', borderRadius: 4, marginLeft: 8 }}>Cannot Post / Invite Yet</span>}</div>)}{(employers || []).filter(e => !e.suspended).length === 0 && <p>No employers listed yet. Be the first — Register FREE with NIN / BVN / PVC / Passport.</p>}{!user && <Link to="/login"><button className="btn-gold" style={{ marginTop: 12 }}>Register As Employer FREE →</button></Link>}</div>} />
-          {/* ===== FOR EMPLOYERS PAGE END ===== */}
-          {/* ===== PRICING BEGIN ===== */}
           <Route path="/pricing" element={<div className="section"><h2>Simple Pricing</h2><div className="cards"><div className="card" style={{ textAlign: 'center', border: '2px solid #0E7A3E' }}><h4>Candidate</h4><h2>10 FREE</h2><p>First 10 Applications FREE<br />Then ₦5,000 for 3 Months Unlimited<br />Job alerts<br />Track CV views</p><p style={{ fontSize: 13, color: '#6B7280' }}>Reminder 1 week before expiry.<br />⚠️ All funds received are non-refundable.</p>{user?.role === 'candidate' && candidateHasActiveSub() ? (<><div style={{ background: '#E6F4EA', padding: 10, borderRadius: 6 }}><b>✅ UNLIMITED Active</b><br />Until {candidateSub()?.candidateAccessUntil} ({candidateDaysLeft()} days left)</div><Link to="/login"><button className="btn-navy" style={{ marginTop: 10 }}>Go To My Profile →</button></Link></>) : user?.role === 'candidate' && candidateAppsCount() >= 10 ? (<button className="btn-gold" onClick={() => { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); }}>Pay ₦5,000 - 3 Months Unlimited</button>) : user?.role === 'candidate' ? (<><p>🎁 {candidateFreeAppsLeft()} FREE left</p><Link to="/login"><button className="btn-navy">Go To My Profile →</button></Link></>) : (<Link to="/login"><button className="btn-navy">Register Free - Get 10 FREE</button></Link>)}</div><div className="card" style={{ textAlign: 'center', border: '2px solid #D4AF37' }}><h4>Employer ⭐</h4><h2>₦10,000</h2><p>3 Months Access<br />Unlimited Jobs<br />Full CV Database<br />Invite / Reject</p><p style={{ fontSize: 13, color: '#6B7280' }}>Listing with NIN / BVN / PVC / Passport is FREE.<br />Pay only to Hire.<br />⚠️ All funds received are non-refundable.</p>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<><div style={{ background: '#E6F4EA', padding: 10, borderRadius: 6 }}><b>✅ Already Paid</b><br />Active until {currentEmployer.accessUntil}</div><Link to="/login"><button className="btn-navy" style={{ marginTop: 10 }}>Go To Dashboard →</button></Link></>) : user?.role === 'employer' && currentEmployer && isExpired(currentEmployer) ? (<button className="btn-gold" onClick={() => { setPaymentFor('Renewal - ₦10,000 / 3 Months'); setShowPayment(true); }}>Renew ₦10,000</button>) : (<button className="btn-gold" onClick={() => { if (!user) return showError('Login Required', 'Login as Employer to pay.', 'Login', '/login'); setPaymentFor('Employer - ₦10,000 / 3 Months'); setShowPayment(true); }}>Pay ₦10,000</button>)}</div><div className="card" style={{ textAlign: 'center' }}><h4>Bulk Sender (Super Admin Only)</h4><h2>₦5,000 / Campaign</h2><p>Send your job to ALL candidates<br />Super Admin sends for you<br />Paid via Paystack</p><p style={{ fontSize: 13, color: '#6B7280' }}>⚠️ All funds received are non-refundable.</p><button className="btn-navy" onClick={() => { if (!user) return showError('Login Required', 'Login to request Bulk Campaign.', 'Login', '/login'); showSuccess('Bulk Campaign Request sent to Super Admin. Pay ₦5,000 after approval.'); }}>Request Bulk Campaign - ₦5,000</button></div></div></div>} />
-          {/* ===== PRICING END ===== */}
-          {/* ===== FAQ BEGIN ===== */}
           <Route path="/faq" element={<div className="section"><h2>FAQ</h2><div className="card"><b>Do candidates pay?</b><p>First 10 applications FREE. After that ₦5,000 for 3 Months Unlimited. Reminder 1 week before expiry.</p></div><br /><div className="card"><b>How long is employer access?</b><p>3 months for ₦10,000. Renew anytime.</p></div><br /><div className="card"><b>How long is candidate unlimited?</b><p>3 months for ₦5,000. Renew anytime.</p></div><br /><div className="card"><b>Is employer listing free?</b><p>Yes. Register with NIN / BVN / PVC / Passport and you are listed FREE. Pay only to Post Jobs / Invite / Reject.</p></div><br /><div className="card"><b>Can candidate delete profile?</b><p>No. Only Super Admin can delete. You can make it Private.</p></div><br /><div className="card"><b>Who is the Official Consultant?</b><p>{CONSULTANT_TITLE} - {CONSULTANT_NAME} | Phone / WhatsApp: {CONSULTANT_PHONE} | E-mail: {SUPPORT_EMAIL}</p></div></div>} />
-          {/* ===== FAQ END ===== */}
-          {/* ===== CONTACT / CLAIM / JASPER BEGIN ===== */}
           <Route path="/contact" element={<ContactPage outbox={outbox} setOutbox={setOutbox} />} />
           <Route path="/claim/:inviteId" element={<ClaimPage jasperInvites={jasperInvites} setJasperInvites={setJasperInvites} outbox={outbox} setOutbox={setOutbox} />} />
           <Route path="/jasper" element={!isSuperAdmin ? <div className="section"><button onClick={() => window.history.back()}>← Back</button><h2>Super Admin Only</h2><Link to="/login"><button className="btn-navy">Login as Super Admin</button></Link></div> : <div className="section"><button onClick={() => window.history.back()}>← Back</button><h2>🤖 JASPER - Auto-Marketing</h2><p>Alerts to: <b>jonaoze@gmail.com</b> + WhatsApp <b>08137834328</b></p><div className="cards"><div className="card"><h3>📊 Today</h3><p>Invited: <b>{(jasperInvites || []).length}</b> | Claimed: <b>{(jasperInvites || []).filter(i => i.status === 'CLAIMED').length}</b> | Pending: <b>{(jasperInvites || []).filter(i => i.status === 'INVITED').length}</b></p></div><div className="card"><h3>➕ Add Invite</h3><form onSubmit={e => { e.preventDefault(); const n = e.target[0].value; const sk = e.target[1].value; const loc = e.target[2].value; const link = e.target[3].value; const inv = createJasperInvite(n, sk, loc, link); const upd = [inv, ...(jasperInvites || [])]; setJasperInvites(upd); saveDB('jobskillsnigeria_jasper', upd); e.target.reset(); showSuccess('Jasper Invite created for ' + n + '! Claim Link: ' + inv.claimLink); }}><input required placeholder="Full Name * e.g. Ada Okafor" /><input required placeholder="Skill * e.g. Driver" defaultValue="Driver" /><input required placeholder="Location * e.g. Lekki, Lagos" defaultValue="Lekki, Lagos" /><input placeholder="Public Link (LinkedIn / Facebook / X) *" /><button className="btn-gold" style={{ width: '100%' }}>Create Invite + Copy Link →</button></form><p style={{ fontSize: 13, color: '#888' }}>You find them on LinkedIn "Open to work", paste name here. DO NOT copy their photo. They upload it when they claim.</p></div></div><h3 style={{ marginTop: 24 }}>All Invites</h3>{(jasperInvites || []).map(inv => <div key={inv.id} className="card" style={{ marginBottom: 10 }}><b>{inv.name}</b> - {inv.skill} in {inv.location} - <b>{inv.status}</b><br /><small>Claim Link: <b>{window.location.origin + inv.claimLink}</b> | Source: {inv.publicLink}</small><br /><button className="btn-navy" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(window.location.origin + inv.claimLink); showSuccess('Claim link copied for ' + inv.name); }}>Copy Claim Link</button> <a href={'https://wa.me/2348137834328?text=' + encodeURIComponent('Hi ' + inv.name + ', we saw you are open to ' + inv.skill + ' work in ' + inv.location + '. Claim your FREE Verified Profile here: ' + window.location.origin + inv.claimLink)} target="_blank" rel="noreferrer"><button className="btn-green">Send via WhatsApp</button></a></div>)}{(jasperInvites || []).length === 0 && <p>No invites yet. Add your first Invite above.</p>}<button onClick={() => window.history.back()} style={{ marginTop: 16 }}>← Back</button></div>} />
-          {/* ===== CONTACT / CLAIM / JASPER END ===== */}
-          {/* ===== TERMS BEGIN ===== */}
           <Route path="/terms" element={<div className="section"><h2>Terms & Privacy</h2><p>Candidates must provide true info. Employers must not charge candidates. CVs only visible to approved employers. Employer ID numbers (NIN / BVN / PVC / Passport) are NEVER shown publicly — only Verified ✅ badge is shown.</p><p>Official Consultant: {CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}</p><p style={{ marginTop: 12, fontWeight: 700 }}>Refund Policy: All funds received are non-refundable. By paying, you agree to this policy.</p></div>} />
-          {/* ===== TERMS END ===== */}
 
-        {/* End Part 5 */}
+        // End Part 5
 
 
 {/* ===== START PART 6A - FIXED + MERGED WITH 6B ===== */}
@@ -1215,17 +1179,12 @@ function App() {
     </div>)}
 
   </>)}
-</>} />
-
+</>}
 {/* ===== DASHBOARD END ===== */}
 
-{/* ===== APPLY PAGE BEGIN ===== */}
-<Route path="/apply/:id" element={<div className="section">{!user ? (<><h2>Login Required</h2><p>Login as Candidate to apply.</p><button className="btn-navy" onClick={() => { window.location.href = '/login'; }}>Go to Login →</button></>) : user.role !== 'candidate' ? (<><h2>Candidates Only</h2><p>Only Candidates can apply.</p><button className="btn-navy" onClick={() => { window.location.href = '/jobs'; }}>Browse Jobs →</button></>) : (() => { const job = (jobs || []).find(j => String(j.id) === String(window.location.pathname.split('/').pop())); if (!job) return (<><h2>Job Not Found</h2><button className="btn-navy" onClick={() => { window.location.href = '/jobs'; }}>Browse Jobs →</button></>); const already = (applicationsDB || []).find(a => String(a.jobId) === String(job.id) && a.candidateEmail === user.email); if (already) return (<><h2>Already Applied</h2><p>You already applied for <b>{job.title} - {job.company}</b> on {already.date}. Cannot apply twice.</p><button className="btn-navy" onClick={() => { window.location.href = '/dashboard'; }}>My Dashboard →</button></>); return (<><h2>Apply - {job.title} - {job.company}</h2><p>{job.location} | {job.salary}</p><p>{job.desc || job.description || ''}</p><p style={{ fontSize: 13, color: '#6B7280' }}>FREE Left: {candidateFreeAppsLeft()} / 10 {candidateHasActiveSub() ? ' | UNLIMITED Active Until ' + candidateSub()?.candidateAccessUntil : ''}</p><textarea placeholder="Write your Cover Letter here... Why are you a good fit for this job?" value={coverLetter} onChange={e => setCoverLetter(e.target.value)} rows={6} style={{ width: '100%' }} /><button className="btn-gold" onClick={() => submitApplicationFromPage(job, coverLetter)}>Send Application →</button><p style={{ fontSize: 13, color: '#6B7280', marginTop: 8 }}>After 10 FREE, pay ₦5,000 ONCE for 3 Months UNLIMITED. Note: All funds received are non-refundable.</p></>); })()}</div>} />
-{/* ===== APPLY PAGE END ===== */}
+{/* CORRECTED: Deleted duplicate /apply/:id route - Part 5 already has /apply/:jobId -> ApplyPage. Duplicate used coverLetter / setCoverLetter which do NOT exist in App scope. That was the Render "coverLetter is not defined" error. */}
 
-{/* ===== RESET SUPER PASSWORD BEGIN ===== */}
-<Route path="/reset-super-password" element={<div className="login-box"><h2>🔐 Reset Super Admin Password</h2><p style={{ fontSize: 13, color: '#6B7280' }}>Code goes to <b>jonaoze@gmail.com</b> ONLY. No one else can reset Super Admin.</p><button className="btn-navy" onClick={async () => { const code = String(Math.floor(100000 + Math.random() * 900000)); window._superCode = code; window._superExpiry = Date.now() + 10 * 60 * 1000; try { const r = await fetch(API + '/api/send-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: SUPER_ADMIN_EMAIL, name: 'Super Admin', code: code }) }); if (!r.ok) throw new Error('send failed'); showSuccess('Code sent to jonaoze@gmail.com. Check inbox / spam. Expires in 10 mins.'); } catch (e) { showSuccess('Code saved. If email did not arrive, contact support. Code expires in 10 mins.'); } }}>Send Code to jonaoze@gmail.com →</button><hr /><input id="superCode" placeholder="Enter 6-digit code" /><input id="superNew" type="password" placeholder="New Super Admin Password (min 6)" /><input id="superConfirm" type="password" placeholder="Confirm New Password" /><button className="btn-gold" onClick={() => { const codeIn = (document.getElementById('superCode').value || '').trim(); const np = document.getElementById('superNew').value; const cf = document.getElementById('superConfirm').value; if (!window._superCode) return showError('No Code', 'Click Send Code first.', 'Back', '/reset-super-password'); if (Date.now() > window._superExpiry) return showError('Expired', 'Code expired. Send a new code.', 'Back', '/reset-super-password'); if (codeIn !== window._superCode) return showError('Wrong Code', 'Check jonaoze@gmail.com and try again.', 'Back', '/reset-super-password'); if (!np || np.length < 6) return showError('Too Short', 'Password must be at least 6 characters.', 'Back', '/reset-super-password'); if (np !== cf) return showError('No Match', 'Passwords do not match.', 'Back', '/reset-super-password'); try { setUsersDB((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ? { ...u, password: np } : u))); } catch (e) {} window._superCode = ''; showSuccess('✅ Super Admin password reset! Login with new password.'); window.location.href = '/login'; }}>Reset Super Admin Password →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 12 }}><Link to="/login">← Back to Login</Link></p></div>} />
-{/* ===== RESET SUPER PASSWORD END ===== */}
+{/* CORRECTED: Deleted duplicate /reset-super-password route - Part 5 already has it with SuperAdminResetForm (hashed). Duplicate used plain password + window._superCode. */}
 
 </Routes>
 
@@ -1236,13 +1195,14 @@ function App() {
   Note: All funds received are non-refundable.
 </footer>
 
-{/* ===== ERROR / SUCCESS POPUPS - Inside App, Before Closing Div ===== */}
-{errorMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#DC3545', marginTop: 0 }}>{errorMsg.title}</h3><p>{errorMsg.message}</p><button className="btn-navy" onClick={() => { const link = errorMsg.link; setErrorMsg(null); if (link) window.location.href = link; }}>{errorMsg.button || 'OK'}</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setErrorMsg(null)}>Close</button></div></div>)}
+{/* CORRECTED: Deleted errorMsg popup - errorMsg / setErrorMsg do NOT exist. App uses pageError / showError + ErrorPage in Part 5. That was the Render "errorMsg is not defined" error. */}
+{/* ===== SUCCESS POPUP - Inside App, Before Closing ===== */}
 {successMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>✅ Success</h3><p>{successMsg}</p><button className="btn-navy" onClick={() => setSuccessMsg('')}>OK</button></div></div>)}
 
 </>)}
 </Router>
 );
 }
+
 export default App;
 {/* ===== END PART 6 - CORRECTED - END OF REACT FILE ===== */}
