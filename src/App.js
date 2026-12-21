@@ -1003,7 +1003,6 @@ function App() {
 {/* ===== LOGIN END ===== */}
 
 {/* ===== DASHBOARD BEGIN ===== */}
-{/* ===== DASHBOARD = Opens on its own page AFTER Login. NOT inside /login anymore ===== */}
 <Route path="/dashboard" element={<>
   {!user ? (<div className="login-box"><h2>Please Login First</h2><p>You must login to see your dashboard.</p><button className="btn-navy" onClick={() => { window.location.href = '/login'; }}>Go to Login →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Don't have account? <Link to="/register">Register here →</Link></p></div>) : (<>
 
@@ -1129,16 +1128,12 @@ function App() {
       const emailChanged = oldEmail && newEmail !== oldEmail;
       if (emailChanged && !isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can change employer email. Email not changed.', 'Back', '/dashboard');
       if (!isSuperAdmin && (editEmp.name || '') !== (oldEmp?.name || '')) return showError('Super Admin Only', 'Only Super Admin can change employer name. Name not changed.', 'Back', '/dashboard');
-      // ===== SAVE - CORRECTED - SUPER ADMIN ONE-TIME ID FIX =====
-      // OLD: idNumber: oldEmp?.idNumber || editEmp.idNumber - if old had NO ID, new ID could never save, stayed "None - No ID" forever.
-      // NEW: If old had NO ID and Super Admin entered newIdNumber once, save it once, then lock. If old HAD ID, keep old ID, ignore any change.
       const oneTimeId = (isSuperAdmin && editEmp.newIdNumber && !(oldEmp?.idNumber || oldEmp?.nin)) ? editEmp.newIdNumber.trim() : null;
       const finalEmp = { ...editEmp, name: isSuperAdmin ? editEmp.name : oldEmp?.name || editEmp.name, email: emailChanged ? editEmp.email : oldEmp?.email || editEmp.email, idType: oldEmp?.idType || editEmp.idType, idNumber: oldEmp?.idNumber || oldEmp?.nin || oneTimeId || editEmp.idNumber, idVerified: (oldEmp?.idNumber || oldEmp?.nin || oneTimeId) ? true : (oldEmp?.idVerified || false) };
       delete finalEmp.newIdNumber;
       delete finalEmp.nin;
       delete finalEmp.NIN;
       delete finalEmp.idNo;
-      // ===== SAVE - CORRECTED END =====
       setEmployers((employers || []).map(e => e.id === finalEmp.id ? finalEmp : e));
       setUsersDB((usersDB || []).map(u => (u.email || '').toLowerCase() === oldEmail ? { ...u, name: finalEmp.name, email: finalEmp.email, password: finalEmp.password || u.password } : u));
       if (emailChanged) {
@@ -1176,7 +1171,7 @@ function App() {
     ))}
     </div>)}
 
-    {/* ===== ADMIN - CREATE ADMIN / EMPLOYER (Super Admin Only For Admins) ===== */}
+    {/* ===== ADMIN - CREATE ADMIN / EMPLOYER ===== */}
     {(user?.role === 'admin' || user?.role === 'super_admin') && (<div className="section"><h3>➕ Add Employer (FREE LISTING)</h3>
     <input placeholder="Company Name *" value={newEmpName} onChange={e => setNewEmpName(e.target.value)} />
     <input placeholder="Company Email *" value={newEmpEmail} onChange={e => setNewEmpEmail(e.target.value)} />
@@ -1194,7 +1189,6 @@ function App() {
     ))}
     </>)}
     </div>)}
-
     {/* ===== ADMIN - ACTIVITY / BACKUP ===== */}
     {(user?.role === 'admin' || user?.role === 'super_admin') && (<div className="section"><h3>📊 Activity Log - Recent</h3>
     {(activities || []).slice(-20).reverse().map((a, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}>{a.date || ''} - {a.text || a.message || JSON.stringify(a)}</p>))}
@@ -1210,7 +1204,7 @@ function App() {
     <button className="btn-outline" style={{ marginLeft: 8 }} onClick={cancelDelete}>Cancel - Keep Them</button>
     </div>)}
 
-    {/* ===== PAYMENT MODAL - Shared For Candidate + Employer ===== */}
+    {/* ===== PAYMENT MODAL ===== */}
     {showPayment && (<div className="section" style={{ border: '3px solid #D4AF37' }}><h2>💳 Pay - {paymentFor}</h2>
     <p>{paymentFor && paymentFor.includes('Candidate') ? 'Candidate - ₦5,000 ONCE for 3 Months UNLIMITED applications + Reminder 1 week before expiry.' : 'Employer - ₦10,000 for 3 Months - Post Jobs / Invite / Reject. Listing is FREE, Hiring is Paid.'}</p>
     <p style={{ fontSize: 13, color: '#DC3545', fontWeight: 700 }}>Note: All funds received are non-refundable.</p>
@@ -1233,17 +1227,16 @@ function App() {
 <Route path="/reset-super-password" element={<div className="login-box"><h2>🔐 Reset Super Admin Password</h2><p style={{ fontSize: 13, color: '#6B7280' }}>Code goes to <b>jonaoze@gmail.com</b> ONLY. No one else can reset Super Admin.</p><button className="btn-navy" onClick={async () => { const code = String(Math.floor(100000 + Math.random() * 900000)); window._superCode = code; window._superExpiry = Date.now() + 10 * 60 * 1000; try { const r = await fetch(API + '/api/send-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: SUPER_ADMIN_EMAIL, name: 'Super Admin', code: code }) }); if (!r.ok) throw new Error('send failed'); showSuccess('Code sent to jonaoze@gmail.com. Check inbox / spam. Expires in 10 mins.'); } catch (e) { showSuccess('Code saved. If email did not arrive, contact support. Code expires in 10 mins.'); } }}>Send Code to jonaoze@gmail.com →</button><hr /><input id="superCode" placeholder="Enter 6-digit code" /><input id="superNew" type="password" placeholder="New Super Admin Password (min 6)" /><input id="superConfirm" type="password" placeholder="Confirm New Password" /><button className="btn-gold" onClick={() => { const codeIn = (document.getElementById('superCode').value || '').trim(); const np = document.getElementById('superNew').value; const cf = document.getElementById('superConfirm').value; if (!window._superCode) return showError('No Code', 'Click Send Code first.', 'Back', '/reset-super-password'); if (Date.now() > window._superExpiry) return showError('Expired', 'Code expired. Send a new code.', 'Back', '/reset-super-password'); if (codeIn !== window._superCode) return showError('Wrong Code', 'Check jonaoze@gmail.com and try again.', 'Back', '/reset-super-password'); if (!np || np.length < 6) return showError('Too Short', 'Password must be at least 6 characters.', 'Back', '/reset-super-password'); if (np !== cf) return showError('No Match', 'Passwords do not match.', 'Back', '/reset-super-password'); try { setUsersDB((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ? { ...u, password: np } : u))); } catch (e) {} window._superCode = ''; showSuccess('✅ Super Admin password reset! Login with new password.'); window.location.href = '/login'; }}>Reset Super Admin Password →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 12 }}><Link to="/login">← Back to Login</Link></p></div>} />
 {/* ===== RESET SUPER PASSWORD END ===== */}
 
-
 </Routes>
 
-{/* ===== FOOTER ===== */}
+{/* ===== FOOTER - Inside App, Before Closing ===== */}
 <footer style={{ textAlign: 'center', padding: 20, fontSize: 13, color: '#6B7280' }}>
   <b>JobSkillsNigeria.com</b> - {SLOGAN}<br />
   {CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}<br />
   Note: All funds received are non-refundable.
 </footer>
 
-{/* ===== ERROR / SUCCESS POPUPS - INSIDE App, BEFORE closing div ===== */}
+{/* ===== ERROR / SUCCESS POPUPS - Inside App, Before Closing Div ===== */}
 {errorMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#DC3545', marginTop: 0 }}>{errorMsg.title}</h3><p>{errorMsg.message}</p><button className="btn-navy" onClick={() => { const link = errorMsg.link; setErrorMsg(null); if (link) window.location.href = link; }}>{errorMsg.button || 'OK'}</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setErrorMsg(null)}>Close</button></div></div>)}
 {successMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>✅ Success</h3><p>{successMsg}</p><button className="btn-navy" onClick={() => setSuccessMsg('')}>OK</button></div></div>)}
 
@@ -1253,3 +1246,4 @@ function App() {
 }
 
 export default App;
+{/* ===== END PART 6 - CORRECTED - END OF REACT FILE ===== */}
