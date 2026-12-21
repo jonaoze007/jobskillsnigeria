@@ -6,6 +6,7 @@
 // Real sender (auth): jonaoze@gmail.com - SUPER ADMIN - DO NOT CHANGE
 // Display From: Support@jobskillsnigeria.com - What users SEE (Resend only, Gmail must use jonaoze@gmail.com)
 // Invite/Reject: Reply-To = Employer email
+// FIXED 21 Dec 2026: Added POST /api/paystack/initialize - New Tab flow. Popup hang fixed.
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
@@ -177,6 +178,28 @@ app.get('/api/paystack/verify', async (req, res) => {
     console.log('❌ Paystack verify failed:', ref, data?.data?.status);
     return res.json({ success: false });
   } catch (e) { console.log('Paystack verify error:', e.message); return res.json({ success: false }); }
+});
+
+// ===== 7B. PAYSTACK INITIALIZE - NEW TAB =====
+// Frontend Part 4 calls this to get authorization_url, opens it in NEW TAB. No popup, no hang.
+// Frontend sends: { email, amount (kobo), paymentFor, callback_url }
+// Returns: { authorization_url, reference }
+app.post('/api/paystack/initialize', async (req, res) => {
+  try {
+    const { email, amount, paymentFor, callback_url } = req.body;
+    if (!email || !amount) return res.status(400).json({ success: false, error: 'Email + amount required' });
+    if (!process.env.PAYSTACK_SECRET_KEY) { console.log('❌ PAYSTACK_SECRET_KEY not set in Render'); return res.status(500).json({ success: false, error: 'Paystack secret not configured' }); }
+    const callbackUrl = callback_url || 'https://jobskillsnigeria.com/pricing?paystack_return=1';
+    const r = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + process.env.PAYSTACK_SECRET_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, amount: Number(amount), callback_url: callbackUrl, metadata: { paymentFor: paymentFor || '', payerEmail: email } })
+    });
+    const data = await r.json();
+    if (!data?.status || !data?.data?.authorization_url) { console.log('❌ Paystack initialize failed:', JSON.stringify(data)); return res.status(400).json({ success: false, error: data?.message || 'Paystack initialize failed' }); }
+    console.log('✅ Paystack initialize OK:', email, 'Amount:', amount, 'Ref:', data.data.reference);
+    return res.json({ success: true, authorization_url: data.data.authorization_url, reference: data.data.reference, access_code: data.data.access_code });
+  } catch (e) { console.log('Paystack initialize error:', e.message); return res.status(500).json({ success: false, error: e.message }); }
 });
 
 app.get('/', (req, res) => res.send('JobSkillsNigeria.com Backend Running ✅'));
