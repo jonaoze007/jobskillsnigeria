@@ -1039,6 +1039,7 @@ function App() {
       </div>
     ))}
     </div>)}
+
     {/* ===== EDIT EMPLOYER MODAL - CORRECTED IDENTIFICATION ===== */}
     {editEmp && (<div className="section" style={{ border: '3px solid #0B2C4A' }}><h2>✏️ Edit Employer - {editEmp.name}</h2>
     <p style={{ fontSize: 13, color: '#6B7280' }}>ID: {editEmp.id} | Email: {editEmp.email} | Phone: {editEmp.phone || '-'} | Paid: {editEmp.paid ? 'YES ✅' : 'NO ❌'}</p>
@@ -1118,10 +1119,42 @@ function App() {
       <div key={c.id} style={{ border: '1px solid #DDD', padding: 10, marginBottom: 8, borderRadius: 6 }}>
         <b>{c.name}</b> - {c.email} - Paid: {c.candidatePaid ? 'YES ✅' : 'NO ❌'} - Access Until: {c.candidateAccessUntil || '-'} {c.candidateAwaitVerification ? ' - ⏳ AWAIT VERIFICATION' : ''} {c.disabled ? ' - 🚫 DISABLED' : ''}
         <br />
-        <button className="btn-outline" onClick={() => toggleDisableCandidate(c)}>{c.disabled ? 'Enable Login' : 'Disable Login'}</button>
+        <button className="btn-navy" onClick={() => setEditCand({ ...c })}>Edit Candidate →</button>
+        <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => toggleDisableCandidate(c)}>{c.disabled ? 'Enable Login' : 'Disable Login'}</button>
         {isSuperAdmin && <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => askDeleteCandidate(c)}>Delete (Super Admin Only)</button>}
       </div>
     ))}
+
+    {/* ===== EDIT CANDIDATE FORM - CORRECTED - Added here, AFTER Candidates list, BEFORE Jobs ===== */}
+    {editCand && (<div className="section" style={{ border: '3px solid #0B2C4A' }}><h2>✏️ Edit Candidate - {editCand.name}</h2>
+    <p style={{ fontSize: 13, color: '#6B7280' }}>ID: {editCand.id} | Email: {editCand.email} | Paid: {editCand.candidatePaid ? 'YES ✅' : 'NO ❌'}</p>
+    <label>Full Name</label>
+    <input value={editCand.name || ''} onChange={e => setEditCand({ ...editCand, name: e.target.value })} />
+    <label>Email</label>
+    <input value={editCand.email || ''} onChange={e => setEditCand({ ...editCand, email: e.target.value })} />
+    <label>Phone</label>
+    <input value={editCand.phone || ''} onChange={e => setEditCand({ ...editCand, phone: e.target.value })} />
+    <label>Location</label>
+    <input value={editCand.location || ''} onChange={e => setEditCand({ ...editCand, location: e.target.value })} />
+    <label>Role / Skill</label>
+    <input value={editCand.role || ''} onChange={e => setEditCand({ ...editCand, role: e.target.value })} />
+    <label>Skills</label>
+    <input value={editCand.skills || ''} onChange={e => setEditCand({ ...editCand, skills: e.target.value })} />
+    <label>Paid? - Candidate ₦5,000</label>
+    <select value={editCand.candidatePaid ? 'YES' : 'NO'} onChange={e => setEditCand({ ...editCand, candidatePaid: e.target.value === 'YES' })}><option value="YES">YES - Paid</option><option value="NO">NO - Not Paid</option></select>
+    <label>Access Until (YYYY-MM-DD or -)</label>
+    <input value={editCand.candidateAccessUntil || ''} onChange={e => setEditCand({ ...editCand, candidateAccessUntil: e.target.value })} />
+    <label>Visibility</label>
+    <select value={editCand.visibility || 'public'} onChange={e => setEditCand({ ...editCand, visibility: e.target.value })}><option value="public">🌍 Public</option><option value="private">🔒 Private</option></select>
+    <button className="btn-navy" style={{ marginTop: 10 }} onClick={() => {
+      setCandidates((candidates || []).map(x => x.id === editCand.id ? { ...editCand } : x));
+      addActivity('Admin edited candidate ' + editCand.name + ' (' + editCand.email + ')');
+      setEditCand(null);
+      showSuccess('Candidate updated.');
+    }}>💾 Save Candidate</button>
+    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditCand(null)}>Close</button>
+    </div>)}
+
     <h3>💼 Jobs - {jobs.length}</h3>
     {(jobs || []).map(j => (
       <div key={j.id} style={{ border: '1px solid #DDD', padding: 10, marginBottom: 8, borderRadius: 6 }}>
