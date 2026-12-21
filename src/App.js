@@ -313,7 +313,7 @@ function App() {
   const [newEmpName, setNewEmpName] = useState(''); const [newEmpEmail, setNewEmpEmail] = useState(''); const [newEmpPass, setNewEmpPass] = useState(''); const [newEmpPhone, setNewEmpPhone] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [cvNotice, setCvNotice] = useState('');
-  const [adminTab, setAdminTab] = useState('dashboard');
+  
   // ===== APP STATE - EDIT / ADMIN END =====
 
   // ===== CANDIDATE SUBSCRIPTION HELPERS BEGIN =====
