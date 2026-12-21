@@ -257,6 +257,7 @@ function EmployerCVPage({ candidates, user, applications, jobs, employers }) {
 // SUPER ADMIN MUST CHANGE IT IMMEDIATELY AFTER FIRST LOGIN.
 // NEVER share this password in chat, screenshots, or GitHub.
 // ===== SUPER ADMIN PASSWORD END =====
+const [adminTab, setAdminTab] = useState('employers');
 const SUPER_ADMIN_PASSWORD = 'Admin123';
 
 // CORRECTED: Added hashPassword - Part 3 used it in handleLogin but it was never defined anywhere. Without this, Render fails with "hashPassword is not defined" on Super Admin login.
@@ -1027,11 +1028,21 @@ function App() {
     </tbody></table>
     </div>)}
 
-    {/* ===== ADMIN / SUPER ADMIN DASHBOARD - TABULATED + EDIT FORMS AT TOP ===== */}
+    {/* ===== ADMIN / SUPER ADMIN DASHBOARD - SEPARATE TABS ===== */}
     {(user?.role === 'admin' || user?.role === 'super_admin') && (<div className="section"><h2>{isSuperAdmin ? '👑 Super Admin Dashboard' : '🛡️ Admin Dashboard'} - {user.name}</h2>
     <p>Employers: {(employers || []).length} | Candidates: {(candidates || []).length} | Jobs: {(jobs || []).length} | Applications: {(applicationsDB || []).length}</p>
 
-    {/* ===== EDIT FORMS AT TOP - id="edit-form-top" so Part 3 auto-scrolls here, no hunting ===== */}
+    {/* ===== TABS BAR ===== */}
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16, borderBottom: '2px solid #0B2C4A', paddingBottom: 10 }}>
+      <button className={adminTab === 'employers' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('employers')}>🏢 Employers ({(employers || []).length})</button>
+      <button className={adminTab === 'candidates' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('candidates')}>👥 Candidates ({(candidates || []).length})</button>
+      <button className={adminTab === 'jobs' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('jobs')}>💼 Jobs ({(jobs || []).length})</button>
+      <button className={adminTab === 'applications' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('applications')}>📩 Applications ({(applicationsDB || []).length})</button>
+      <button className={adminTab === 'add' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('add')}>➕ Add / Admins</button>
+      <button className={adminTab === 'activity' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('activity')}>📊 Activity</button>
+    </div>
+
+    {/* ===== EDIT FORMS AT TOP - id="edit-form-top" so Part 3 auto-scrolls here ===== */}
     <div id="edit-form-top"></div>
 
     {/* ===== EDIT EMPLOYER FORM - AT TOP ===== */}
@@ -1136,41 +1147,40 @@ function App() {
     {/* ===== EDIT JOB FORM - AT TOP ===== */}
     {editJob && (<div style={{ border: '2px solid #0B2C4A', padding: 12, borderRadius: 8, marginTop: 10 }}><h4>✏️ Edit Job - {editJob.title}</h4><input placeholder="Job Title" value={editJob.title} onChange={e => setEditJob({ ...editJob, title: e.target.value })} /><input placeholder="Location" value={editJob.location} onChange={e => setEditJob({ ...editJob, location: e.target.value })} /><input placeholder="Salary" value={editJob.salary} onChange={e => setEditJob({ ...editJob, salary: e.target.value })} /><textarea placeholder="Description" value={editJob.desc || editJob.description || ''} onChange={e => setEditJob({ ...editJob, desc: e.target.value, description: e.target.value })} rows={3} style={{ width: '100%' }} /><button className="btn-navy" onClick={saveEditedJob}>Save Job</button> <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditJob(null)}>Close</button></div>)}
 
-    {/* ===== TABULATED: EMPLOYERS ===== */}
-    <h3>🏢 Employers - {(employers || []).length}</h3>
+    {/* ===== TAB: EMPLOYERS - TABLE ONLY ===== */}
+    {adminTab === 'employers' && (<><h3>🏢 Employers - {(employers || []).length}</h3>
     <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Paid</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>ID</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
     {(employers || []).map(e => (
       <tr key={e.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{e.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{e.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.paid ? 'YES ✅' : 'NO ❌'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.idType || 'None'} - {e.idNumber ? '****' + String(e.idNumber).slice(-4) : 'No ID'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => setEditEmp({ ...e })}>Edit →</button> <button className="btn-gold" onClick={() => approveEmployer(e.id)}>✅ Approve</button> {isSuperAdmin && <button className="btn-outline" onClick={() => askDeleteEmployer(e)}>Delete</button>}</td></tr>
     ))}
-    </tbody></table>
+    </tbody></table></>)}
 
-    {/* ===== TABULATED: CANDIDATES ===== */}
-    <h3>👥 Candidates - {(candidates || []).length}</h3>
+    {/* ===== TAB: CANDIDATES - TABLE ONLY ===== */}
+    {adminTab === 'candidates' && (<><h3>👥 Candidates - {(candidates || []).length}</h3>
     <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Paid</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Access Until</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
     {(candidates || []).map(c => (
       <tr key={c.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{c.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidatePaid ? 'YES ✅' : 'NO ❌'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidateAccessUntil || '-'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidateAwaitVerification ? '⏳ AWAIT VERIFICATION' : ''} {c.disabled ? '🚫 DISABLED' : ''}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => setEditCand({ ...c })}>Edit →</button> <button className="btn-outline" onClick={() => toggleDisableCandidate(c)}>{c.disabled ? 'Enable' : 'Disable'}</button> {isSuperAdmin && <button className="btn-outline" onClick={() => askDeleteCandidate(c)}>Delete</button>}</td></tr>
     ))}
-    </tbody></table>
+    </tbody></table></>)}
 
-    {/* ===== TABULATED: JOBS ===== */}
-    <h3>💼 Jobs - {(jobs || []).length}</h3>
+    {/* ===== TAB: JOBS - TABLE ONLY ===== */}
+    {adminTab === 'jobs' && (<><h3>💼 Jobs - {(jobs || []).length}</h3>
     <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Title</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Company</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Location</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Salary</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
     {(jobs || []).map(j => (
       <tr key={j.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{j.title}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.company}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.location}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.salary}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => setEditJob({ ...j })}>Edit Job</button> <button className="btn-outline" onClick={() => deleteJob(j.id)}>Delete Job</button></td></tr>
     ))}
-    </tbody></table>
+    </tbody></table></>)}
 
-    {/* ===== TABULATED: APPLICATIONS ===== */}
-    <h3>📩 Applications - {(applicationsDB || []).length}</h3>
+    {/* ===== TAB: APPLICATIONS - TABLE ONLY ===== */}
+    {adminTab === 'applications' && (<><h3>📩 Applications - {(applicationsDB || []).length}</h3>
     <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Candidate</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Job</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Company</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Date</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Action</th></tr></thead><tbody>
     {(applicationsDB || []).map(a => (
       <tr key={a.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.candidateName}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.jobTitle}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.company}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.date}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => deleteApplication(a.id)}>Delete</button></td></tr>
     ))}
-    </tbody></table>
-    </div>)}
+    </tbody></table></>)}
 
-    {/* ===== ADMIN - CREATE ADMIN / EMPLOYER ===== */}
-    {(user?.role === 'admin' || user?.role === 'super_admin') && (<div className="section"><h3>➕ Add Employer (FREE LISTING)</h3>
+    {/* ===== TAB: ADD / ADMINS ===== */}
+    {adminTab === 'add' && (<div><h3>➕ Add Employer (FREE LISTING)</h3>
     <input placeholder="Company Name *" value={newEmpName} onChange={e => setNewEmpName(e.target.value)} />
     <input placeholder="Company Email *" value={newEmpEmail} onChange={e => setNewEmpEmail(e.target.value)} />
     <input placeholder="Password *" value={newEmpPass} onChange={e => setNewEmpPass(e.target.value)} />
@@ -1189,11 +1199,13 @@ function App() {
     </tbody></table>
     </>)}
     </div>)}
-    {/* ===== ADMIN - ACTIVITY / BACKUP ===== */}
-    {(user?.role === 'admin' || user?.role === 'super_admin') && (<div className="section"><h3>📊 Activity Log - Recent</h3>
+
+    {/* ===== TAB: ACTIVITY ===== */}
+    {adminTab === 'activity' && (<div><h3>📊 Activity Log - Recent</h3>
     {(activities || []).slice(-20).reverse().map((a, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}>{a.date || ''} - {a.text || a.message || JSON.stringify(a)}</p>))}
     <button className="btn-outline" onClick={clearExpiredTracks}>Clear Expired Tracks (14+ Days)</button>
     {isSuperAdmin && <button className="btn-navy" style={{ marginLeft: 8 }} onClick={backupLoginLogs}>📥 Backup Login Archive</button>}
+    </div>)}
     </div>)}
 
     {/* ===== DELETE CONFIRM MODAL ===== */}
@@ -1201,7 +1213,7 @@ function App() {
     <p><b>{pendingDelete.item.name}</b> - {pendingDelete.item.email}</p>
     <p style={{ color: '#DC3545', fontWeight: 700 }}>This deletes TOTALLY. Cannot undo. One email = One account - they can register again with same email after deletion.</p>
     <button className="btn-navy" style={{ background: '#DC3545' }} onClick={confirmDelete}>YES - Delete Totally</button>
-    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={cancelDelete}>Cancel - Keep Them</button>
+    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => cancelDelete}>Cancel - Keep Them</button>
     </div>)}
 
     {/* ===== PAYMENT MODAL ===== */}
