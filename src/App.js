@@ -1242,6 +1242,8 @@ function App() {
 
 </div>
 </Router>
+</>
+);
 );
 }
 
