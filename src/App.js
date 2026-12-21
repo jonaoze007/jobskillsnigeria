@@ -270,7 +270,6 @@ const hashPassword = async (pw) => {
 
 function App() {
   // ===== APP STATE - DATABASE BEGIN =====
-  
   const [candidates, setCandidates] = useState(() => loadDB('jobskillsnigeria_candidates', initialCandidates));
   const [employers, setEmployers] = useState(() => loadDB('jobskillsnigeria_employers', initialEmployers));
   const [usersDB, setUsersDB] = useState(() => loadDB('jobskillsnigeria_users', []));
@@ -281,7 +280,6 @@ function App() {
   const [user, setUser] = useState(() => loadDB('jobskillsnigeria_session', null));
   const [jobs, setJobs] = useState(() => loadDB('jobskillsnigeria_jobs', initialJobs));
   const [jasperInvites, setJasperInvites] = useState(() => loadDB('jobskillsnigeria_jasper', []));
-  const [adminTab, setAdminTab] = useState('employers');
   // ===== APP STATE - DATABASE END =====
 
   // ===== APP STATE - FORMS BEGIN =====
@@ -311,9 +309,11 @@ function App() {
   const [paying, setPaying] = useState(false);
   const [newAdminName, setNewAdminName] = useState(''); const [newAdminEmail, setNewAdminEmail] = useState(''); const [newAdminPass, setNewAdminPass] = useState('');
   const [newEmpName, setNewEmpName] = useState(''); const [newEmpEmail, setNewEmpEmail] = useState(''); const [newEmpPass, setNewEmpPass] = useState(''); const [newEmpPhone, setNewEmpPhone] = useState('');
+  const [newCandName, setNewCandName] = useState(''); const [newCandEmail, setNewCandEmail] = useState(''); const [newCandPass, setNewCandPass] = useState(''); const [newCandPhone, setNewCandPhone] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [cvNotice, setCvNotice] = useState('');
-  
+  const [adminTab, setAdminTab] = useState('employers');
+  const [adminPage, setAdminPage] = useState(1);
   // ===== APP STATE - EDIT / ADMIN END =====
 
   // ===== CANDIDATE SUBSCRIPTION HELPERS BEGIN =====
@@ -326,19 +326,19 @@ function App() {
   const candidateIsExpired = () => { const c = candidateSub(); if (!c?.candidatePaid) return false; if (!c?.candidateAccessUntil || c.candidateAccessUntil === '-') return false; return new Date(c.candidateAccessUntil) < new Date(); };
   // ===== CANDIDATE SUBSCRIPTION HELPERS END =====
 
-  // ===== PAGINATION BEGIN =====
+  // ===== PAGINATION BEGIN - CORRECTED: 25 per page, not 5 =====
   const [adminJobsPage, setAdminJobsPage] = useState(1);
   const [adminCandPage, setAdminCandPage] = useState(1);
   const [adminAppsPage, setAdminAppsPage] = useState(1);
   const [adminEmpPage, setAdminEmpPage] = useState(1);
   const [adminLoginPage, setAdminLoginPage] = useState(1);
   const [adminVisitPage, setAdminVisitPage] = useState(1);
-  const ADMIN_JOBS_PER_PAGE = 5;
-  const ADMIN_CAND_PER_PAGE = 5;
-  const ADMIN_APPS_PER_PAGE = 5;
-  const ADMIN_EMP_PER_PAGE = 5;
-  const ADMIN_LOGIN_PER_PAGE = 5;
-  const ADMIN_VISIT_PER_PAGE = 5;
+  const ADMIN_JOBS_PER_PAGE = 25;
+  const ADMIN_CAND_PER_PAGE = 25;
+  const ADMIN_APPS_PER_PAGE = 25;
+  const ADMIN_EMP_PER_PAGE = 25;
+  const ADMIN_LOGIN_PER_PAGE = 25;
+  const ADMIN_VISIT_PER_PAGE = 25;
   const [jobsPage, setJobsPage] = useState(1);
   const JOBS_PER_PAGE = 25;
   // ===== PAGINATION END =====
@@ -440,23 +440,21 @@ function App() {
   };
   // ===== HANDLE REGISTER END =====
 
-  // ===== CONFIRM VERIFY BEGIN =====
-  // FIXED: After verify, you are already logged in, so go to /dashboard on its own page - NOT stay on /register
+  // ===== CONFIRM VERIFY BEGIN - CORRECTED =====
+  // FIXED: Candidate now saves password: reg.password - before it saved NO password in candidates table, so Edit / Forgot Password for candidates failed.
+  // Employer NIN already correct: idType + idNumber + idVerified: true - Super Admin CAN see full NIN in Edit Employer.
   const confirmVerify = () => {
     if (verifyCode !== genCode) return showError('Wrong Code', 'Code incorrect. Check email.', 'Try Again', '/register');
     const newUser = { name: reg.name, email: reg.email, password: reg.password, role: reg.role, verified: true, idType: reg.role === 'employer' ? regIdType : '', idNumber: reg.role === 'employer' ? regIdNumber.trim() : '' };
     setUsersDB([...usersDB, newUser]);
-    if (reg.role === 'candidate') { const nid = Date.now(); setCandidates([...candidates, { id: nid, name: reg.name, email: reg.email, phone: regPhone, address: regAddress, role: 'New Candidate', location: 'Lagos', education: 'To Update', exp: '0 yrs', skills: 'To Update', status: 'Available', visibility: 'public', disabled: false, flagged: false, cvViews: [], cvVersions: [], applications: [], candidatePaid: false, candidateAccessUntil: '-' }]); setUser({ role: 'candidate', email: reg.email, name: reg.name, candidateId: nid }); sendEmail(reg.email, 'JobSkillsNigeria - Welcome! You Have 10 FREE Applications', 'Hello ' + reg.name + ',\n\nWelcome to JobSkillsNigeria.com!\n\nYou have 10 FREE job applications.\nApply for any 10 jobs FREE.\n\nAfter your 10 FREE applications, pay just ₦5,000 ONCE to apply UNLIMITED for 3 Months.\nYou will get a reminder email 1 week before your 3 months expires.\n\nStart applying now: jobskillsnigeria.com/jobs\n\nGood luck!', outbox, setOutbox); }
+    if (reg.role === 'candidate') { const nid = Date.now(); setCandidates([...candidates, { id: nid, name: reg.name, email: reg.email, password: reg.password, phone: regPhone, address: regAddress, role: 'New Candidate', location: 'Lagos', education: 'To Update', exp: '0 yrs', skills: 'To Update', status: 'Available', visibility: 'public', disabled: false, flagged: false, cvViews: [], cvVersions: [], applications: [], candidatePaid: false, candidateAccessUntil: '-' }]); setUser({ role: 'candidate', email: reg.email, name: reg.name, candidateId: nid }); sendEmail(reg.email, 'JobSkillsNigeria - Welcome! You Have 10 FREE Applications', 'Hello ' + reg.name + ',\n\nWelcome to JobSkillsNigeria.com!\n\nYou have 10 FREE job applications.\nApply for any 10 jobs FREE.\n\nAfter your 10 FREE applications, pay just ₦5,000 ONCE to apply UNLIMITED for 3 Months.\nYou will get a reminder email 1 week before your 3 months expires.\n\nStart applying now: jobskillsnigeria.com/jobs\n\nGood luck!', outbox, setOutbox); }
     else { setEmployers([...employers, { id: Date.now(), name: reg.name, email: reg.email, password: reg.password, idType: regIdType, idNumber: regIdNumber.trim(), idVerified: true, listedFree: true, status: 'FREE LISTING - Pay To Post Jobs / Invite', canInvite: false, paid: false, accessUntil: '-', suspended: false, suspendReason: '' }]); setUser({ role: 'employer', email: reg.email, name: reg.name }); setPaymentFor('Employer - ₦10,000 / 3 Months'); setShowPayment(true); }
     addActivity('New ' + reg.role + ' registered: ' + reg.name + ' (' + reg.email + ')' + (reg.role === 'employer' ? ' - ' + regIdType + ' Verified - FREE LISTING' : '')); setVerifyStep(false); setRegIdNumber(''); showSuccess('Email verified! Welcome.' + (reg.role === 'employer' ? ' You are listed FREE. Pay ₦10,000 to Post Jobs / Invite. Note: All funds received are non-refundable.' : ' You have 10 FREE applications. After that ₦5,000 for 3 Months Unlimited. Note: All funds received are non-refundable.'));
-    // ===== AFTER VERIFY REDIRECT BEGIN =====
     window.location.href = '/dashboard';
-    // ===== AFTER VERIFY REDIRECT END =====
   };
   // ===== CONFIRM VERIFY END =====
 
   // ===== HANDLE LOGIN BEGIN =====
-  // FIXED: After login succeeds, open /dashboard on its own page - NOT stay on /login
   const handleLogin = async () => {
     const emailLower = (email || '').toLowerCase().trim();
     const checkUser = usersDB.find(u => (u.email || '').toLowerCase() === emailLower);
@@ -468,33 +466,17 @@ function App() {
     if (role === 'employer' && checkEmp?.suspended) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login');
     if (role === 'employer' && checkEmp && checkEmp.accessUntil && checkEmp.accessUntil !== '-' && isExpired(checkEmp)) return showError('Subscription Expired', 'Your 3 months has elapsed on ' + checkEmp.accessUntil + '. Please renew ₦10,000 to login again. Note: All funds received are non-refundable.', 'Renew Now', '/pricing');
     const found = usersDB.find(u => (u.email || '').toLowerCase() === emailLower && u.password === password && u.role === role);
-    // ===== LOGIN SUCCESS - NORMAL USER BEGIN =====
     if (found) { if (found.role === 'admin' && (found.suspended || found.disabled)) return showError('Account Disabled', 'Your Account is disabled for Security Reasons!!! Contact the Administrator to reverse this condition!!!', 'Back', '/login'); const cand = candidates.find(c => (c.email || '').toLowerCase() === emailLower); setUser({ role: found.role, email: found.email, name: found.name, candidateId: cand?.id }); showSuccess('Welcome back, ' + found.name + '!'); window.location.href = '/dashboard'; return; }
-    // ===== LOGIN SUCCESS - NORMAL USER END =====
-    // ===== LOGIN SUCCESS - EMPLOYER FROM EMPLOYERS TABLE BEGIN =====
-    // Employer password from Employers table - so Admin password change works
     if (role === 'employer' && checkEmp && checkEmp.password && checkEmp.password === password) { setUser({ role: 'employer', email: checkEmp.email, name: checkEmp.name }); showSuccess('Welcome back, ' + checkEmp.name + '!'); window.location.href = '/dashboard'; return; }
-    // ===== LOGIN SUCCESS - EMPLOYER FROM EMPLOYERS TABLE END =====
-    // ===== SUPER ADMIN LOGIN BEGIN =====
-    // Checks HASHED password first, then initial "Admin123" fallback
-    // After first login, Super Admin MUST go to Menu > Change Password. Once changed, "Admin123" stops working.
     if (emailLower === SUPER_ADMIN_EMAIL.toLowerCase()) {
       if (role !== 'super_admin') return showError('Wrong Role', 'This is a Super Admin email. Select Role = Super Admin to login. Admin cannot use Super Admin login.', 'Back', '/login');
       const storedHash = localStorage.getItem('jobskillsnigeria_super_admin_hash');
-      if (storedHash) {
-        const typedHash = await hashPassword(password);
-        if (typedHash !== storedHash) return showError('Login Failed', 'Email, password or role incorrect. If you forgot it, use Reset via jonaoze@gmail.com.', 'Try Again', '/login');
-      } else {
-        if (password !== SUPER_ADMIN_PASSWORD) return showError('Login Failed', 'Email, password or role incorrect.', 'Try Again', '/login');
-        showSuccess('⚠️ You are using the INITIAL password Admin123. Go to Menu > Change Password NOW for protection!');
-      }
+      if (storedHash) { const typedHash = await hashPassword(password); if (typedHash !== storedHash) return showError('Login Failed', 'Email, password or role incorrect. If you forgot it, use Reset via jonaoze@gmail.com.', 'Try Again', '/login'); }
+      else { if (password !== SUPER_ADMIN_PASSWORD) return showError('Login Failed', 'Email, password or role incorrect.', 'Try Again', '/login'); showSuccess('⚠️ You are using the INITIAL password Admin123. Go to Menu > Change Password NOW for protection!'); }
       setUser({ role: 'super_admin', email, name: 'Super Admin - Jonathan Oze' });
-      // ===== AFTER LOGIN REDIRECT BEGIN =====
       window.location.href = '/dashboard';
-      // ===== AFTER LOGIN REDIRECT END =====
       return;
     }
-    // ===== SUPER ADMIN LOGIN END =====
     showError('Login Failed', 'Email, password or role incorrect.', 'Try Again', '/login');
   };
   // ===== HANDLE LOGIN END =====
@@ -956,303 +938,92 @@ function App() {
         // End Part 5
 
 
-{/* ===== START PART 6A - FIXED + MERGED WITH 6B ===== */}
-{/* ===== FORGOT-PASSWORD BEGIN ===== */}
+{/* ===== START PART 6 - TABS + PAGINATED 25 - CORRECTED ===== */}
 <Route path="/forgot-password" element={<div className="login-box"><h2>Forgot Password?</h2><p style={{ fontSize: 13, color: '#6B7280' }}>For Candidate / Employer / Admin. Super Admin uses its own separate reset.</p><select id="fpRole"><option value="candidate">Candidate</option><option value="employer">Employer</option><option value="admin">Admin</option></select><input id="fpEmail" type="email" placeholder="Your registered Email" /><button className="btn-navy" onClick={async () => { const em = (document.getElementById('fpEmail').value || '').trim().toLowerCase(); if (!em || !em.includes('@')) return showError('Enter Email', 'Enter a valid email.', 'Back', '/forgot-password'); const code = String(Math.floor(100000 + Math.random() * 900000)); window._fpCode = code; window._fpEmail = em; window._fpExpiry = Date.now() + 10 * 60 * 1000; try { const r = await fetch(API + '/api/send-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: em, name: em, code: code }) }); if (!r.ok) throw new Error('send failed'); showSuccess('Code sent to ' + em + '. Check inbox / spam. Expires in 10 mins. Now enter code + new password below.'); } catch (e) { showSuccess('Code saved. If email did not arrive, contact Admin. Code expires in 10 mins. Enter code + new password below.'); } }}>Send Reset Code →</button><hr /><input id="fpCode" placeholder="Enter 6-digit code from email" /><input id="fpNew" type="password" placeholder="New Password (min 6)" /><input id="fpConfirm" type="password" placeholder="Confirm New Password" /><button className="btn-gold" onClick={() => { const em = (window._fpEmail || document.getElementById('fpEmail').value || '').trim().toLowerCase(); const codeIn = (document.getElementById('fpCode').value || '').trim(); const np = document.getElementById('fpNew').value; const cf = document.getElementById('fpConfirm').value; if (!window._fpCode) return showError('No Code', 'Click Send Reset Code first.', 'Back', '/forgot-password'); if (Date.now() > window._fpExpiry) return showError('Expired', 'Code expired. Send a new code.', 'Back', '/forgot-password'); if (codeIn !== window._fpCode) return showError('Wrong Code', 'Check email and try again.', 'Back', '/forgot-password'); if (!np || np.length < 6) return showError('Too Short', 'New password must be at least 6 characters.', 'Back', '/forgot-password'); if (np !== cf) return showError('No Match', 'Passwords do not match.', 'Back', '/forgot-password'); try { setUsersDB((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} try { setEmployers((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} try { setCandidates((prev) => (prev || []).map((u) => ((u.email || '').toLowerCase() === em ? { ...u, password: np } : u))); } catch (e) {} window._fpCode = ''; showSuccess('✅ Password reset successful! Go to Login and login with your new password.'); window.location.href = '/login'; }}>Reset Password →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 12 }}><Link to="/login">← Back to Login</Link></p></div>} />
-{/* ===== FORGOT-PASSWORD END ===== */}
+<Route path="/register" element={<div className="login-box"><h2>Register - JobSkillsNigeria.com</h2><p className="brand-slogan">{SLOGAN}</p>{!verifyStep ? (<><input placeholder="Full Name / Company" value={reg.name} onChange={e => setReg({ ...reg, name: e.target.value })} /><input type="email" placeholder="Email" value={reg.email} onChange={e => setReg({ ...reg, email: e.target.value })} /><input placeholder="Phone / WhatsApp *" value={regPhone} onChange={e => setRegPhone(e.target.value)} /><input placeholder="Address *" value={regAddress} onChange={e => setRegAddress(e.target.value)} /><input type="password" autoComplete="new-password" placeholder="Create Password (min 6 characters)" value={reg.password} onChange={e => setReg({ ...reg, password: e.target.value })} /><select value={reg.role} onChange={e => setReg({ ...reg, role: e.target.value })}><option value="candidate">Candidate - 10 FREE, Then ₦5,000 / 3 Months Unlimited</option><option value="employer">Employer - FREE Listing + ₦10,000 To Hire</option></select>{reg.role === 'candidate' && <p style={{ fontSize: 13, color: '#0E7A3E', fontWeight: 700 }}>🎁 You get 10 FREE job applications. After that, pay ₦5,000 ONCE for 3 Months UNLIMITED + Reminder 1 week before expiry. Note: All funds received are non-refundable.</p>}{reg.role === 'employer' && (<><select value={regIdType} onChange={e => setRegIdType(e.target.value)}><option value="NIN">NIN - National ID (11 digits)</option><option value="BVN">BVN - Bank Verification (11 digits)</option><option value="PVC">PVC - Voter Card (19 chars)</option><option value="PASSPORT">International Passport (e.g. A12345678)</option></select><input placeholder={regIdType + ' Number * - Required for FREE Listing'} value={regIdNumber} onChange={e => setRegIdNumber(e.target.value)} /><p style={{ fontSize: 13, color: '#6B7280' }}>✅ You will be listed FREE on For Employers page. You cannot Post Jobs / Invite / Reject until you Pay ₦10,000. Your ID number is NEVER shown publicly. Note: All funds received are non-refundable.</p></>)}<button className="btn-gold" onClick={handleRegister}>Register - Send Verification Email</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Already have account? <Link to="/login">Login here →</Link></p></>) : (<><h3>Check Your Email</h3><p>Code sent to <b>{reg.email}</b> from {SUPPORT_EMAIL}</p><input placeholder="Enter 6-digit code" value={verifyCode} onChange={e => setVerifyCode(e.target.value)} /><button className="btn-navy" onClick={confirmVerify}>Verify Email</button><button className="btn-gold" style={{ marginLeft: 8 }} onClick={() => { const code = Math.floor(100000 + Math.random() * 900000).toString(); setGenCode(code); sendVerificationEmail(reg.email, reg.name, code); showSuccess('New code sent to ' + reg.email + ' - Check Spam too.'); }}>↻ Resend Code</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => { setVerifyStep(false); setVerifyCode(''); }}>← Back</button></>)}</div>} />
+<Route path="/login" element={<div className="login-box"><h2>Login to JobSkillsNigeria.com</h2><p className="brand-slogan">{SLOGAN}</p>{!user ? (<><select value={role} onChange={e => setRole(e.target.value)}><option value="candidate">Candidate</option><option value="employer">Employer</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select><input type="email" autoComplete="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} /><input type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} /><button className="btn-navy" onClick={handleLogin}>Login →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}><Link to="/forgot-password">🔑 Forgot Password? Reset for Candidate / Employer / Admin →</Link></p><p style={{ fontSize: 13, textAlign: 'center', marginTop: 6 }}><Link to="/reset-super-password">🔑 Forgot Super Admin Password? Reset via jonaoze@gmail.com →</Link></p><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Don't have account? <Link to="/register">Register here →</Link></p></>) : (<><p>You are already logged in as <b>{user.name}</b> ({user.role}).</p><button className="btn-navy" onClick={() => { window.location.href = '/dashboard'; }}>Go to My Dashboard →</button></>)}</div>} />
 
-{/* ===== REGISTER BEGIN ===== */}
-<Route path="/register" element={<div className="login-box"><h2>Register - JobSkillsNigeria.com</h2><p className="brand-slogan">{SLOGAN}</p>{!verifyStep ? (<><input placeholder="Full Name / Company" value={reg.name} onChange={e => setReg({ ...reg, name: e.target.value })} /><input type="email" placeholder="Email" value={reg.email} onChange={e => setReg({ ...reg, email: e.target.value })} /><input placeholder="Phone / WhatsApp *" value={regPhone} onChange={e => setRegPhone(e.target.value)} /><input placeholder="Address *" value={regAddress} onChange={e => setRegAddress(e.target.value)} /><input type="password" autoComplete="new-password" placeholder="Create Password (min 6 characters)" value={reg.password} onChange={e => setReg({ ...reg, password: e.target.value })} /><select value={reg.role} onChange={e => setReg({ ...reg, role: e.target.value })}><option value="candidate">Candidate - 10 FREE, Then ₦5,000 / 3 Months Unlimited</option><option value="employer">Employer - FREE Listing + ₦10,000 To Hire</option></select>{reg.role === 'candidate' && <p style={{ fontSize: 13, color: '#0E7A3E', fontWeight: 700 }}>🎁 You get 10 FREE job applications. After that, pay ₦5,000 ONCE for 3 Months UNLIMITED + Reminder 1 week before expiry. Note: All funds received are non-refundable.</p>}{reg.role === 'employer' && (<><select value={regIdType} onChange={e => setRegIdType(e.target.value)}><option value="NIN">NIN - National ID (11 digits)</option><option value="BVN">BVN - Bank Verification (11 digits)</option><option value="PVC">PVC - Voter Card (19 chars)</option><option value="PASSPORT">International Passport (e.g. A12345678)</option></select><input placeholder={regIdType + ' Number * - Required for FREE Listing'} value={regIdNumber} onChange={e => setRegIdNumber(e.target.value)} /><p style={{ fontSize: 13, color: '#6B7280' }}>✅ You will be listed FREE on For Employers page. You cannot Post Jobs / Invite / Reject until you Pay ₦10,000. Your ID number is NEVER shown publicly. Note: All funds received are non-refundable.</p></>)}<button className="btn-gold" onClick={handleRegister}>Register - Send Verification Email</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Already have account? <Link to="/login">Login here →</Link></p><p style={{ fontSize: 12, color: '#6B7280', textAlign: 'center', marginTop: 10 }}>{CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}</p></>) : (<><h3>Check Your Email</h3><p>Code sent to <b>{reg.email}</b> from {SUPPORT_EMAIL}</p><p style={{ fontSize: 13, color: '#6B7280' }}>Check Spam / Junk too. If phone is broken or code never arrives, contact Super Admin on {CONSULTANT_PHONE} — he can manually verify you after confirming your email is genuine.</p><input placeholder="Enter 6-digit code" value={verifyCode} onChange={e => setVerifyCode(e.target.value)} /><button className="btn-navy" onClick={confirmVerify}>Verify Email</button><button className="btn-gold" style={{ marginLeft: 8 }} onClick={() => { const code = Math.floor(100000 + Math.random() * 900000).toString(); setGenCode(code); sendVerificationEmail(reg.email, reg.name, code); showSuccess('New code sent to ' + reg.email + ' - Check Spam too.'); }}>↻ Resend Code</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => { setVerifyStep(false); setVerifyCode(''); }}>← Back</button></>)}</div>} />
-{/* ===== REGISTER END ===== */}
-
-{/* ===== LOGIN BEGIN ===== */}
-<Route path="/login" element={<div className="login-box"><h2>Login to JobSkillsNigeria.com</h2><p className="brand-slogan">{SLOGAN}</p>{!user ? (<><select value={role} onChange={e => setRole(e.target.value)}><option value="candidate">Candidate</option><option value="employer">Employer</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select><input type="email" autoComplete="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} /><input type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} /><button className="btn-navy" onClick={handleLogin}>Login →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}><Link to="/forgot-password">🔑 Forgot Password? Reset for Candidate / Employer / Admin →</Link></p><p style={{ fontSize: 13, textAlign: 'center', marginTop: 6 }}><Link to="/reset-super-password">🔑 Forgot Super Admin Password? Reset via jonaoze@gmail.com →</Link></p><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Don't have account? <Link to="/register">Register here →</Link></p><p style={{ fontSize: 12, color: '#6B7280', textAlign: 'center' }}>Super Admin: After first login with Admin123, go to Menu &gt; 🔐 Change Password for protection. If locked out, clear site data for jobskillsnigeria.com in browser, then login again with Admin123.</p></>) : (<><p>You are already logged in as <b>{user.name}</b> ({user.role}).</p><button className="btn-navy" onClick={() => { window.location.href = '/dashboard'; }}>Go to My Dashboard →</button></>)}</div>} />
-{/* ===== LOGIN END ===== */}
-
-{/* ===== DASHBOARD BEGIN ===== */}
 <Route path="/dashboard" element={<>
-  {!user ? (<div className="login-box"><h2>Please Login First</h2><p>You must login to see your dashboard.</p><button className="btn-navy" onClick={() => { window.location.href = '/login'; }}>Go to Login →</button><p style={{ fontSize: 13, textAlign: 'center', marginTop: 10 }}>Don't have account? <Link to="/register">Register here →</Link></p></div>) : (<>
+  {!user ? (<div className="login-box"><h2>Please Login First</h2><p>You must login to see your dashboard.</p><button className="btn-navy" onClick={() => { window.location.href = '/login'; }}>Go to Login →</button></div>) : (<>
 
-    {/* ===== CANDIDATE DASHBOARD BEGIN ===== */}
-    {user?.role === 'candidate' && myCand && (<div className="section"><h2>My Profile - {myCand.name} (ID: {myCand.id})</h2><p>Phone: {myCand.phone} | Address: {myCand.address}</p><div style={{ background: candidateFreeAppsLeft() > 0 ? '#E6F4EA' : candidateHasActiveSub() ? '#E6F4EA' : '#FFF3CD', border: candidateFreeAppsLeft() > 0 || candidateHasActiveSub() ? '2px solid #0E7A3E' : '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16 }}>{candidateFreeAppsLeft() > 0 ? (<><h3 style={{ margin: 0 }}>🎁 FREE Applications Left: {candidateFreeAppsLeft()} / 10</h3><p style={{ margin: '6px 0 0' }}>You have applied for {candidateAppsCount()} job(s). After 10 FREE, pay ₦5,000 ONCE for 3 Months UNLIMITED.</p></>) : candidateHasActiveSub() ? (<><h3 style={{ margin: 0 }}>✅ UNLIMITED Active Until {candidateSub()?.candidateAccessUntil} - {candidateDaysLeft()} days left</h3><p style={{ margin: '6px 0 0' }}>Apply as many as you want. {candidateDaysLeft() <= 7 ? '⏰ Reminder: Expires in ' + candidateDaysLeft() + ' days - Renew ₦5,000 soon.' : 'Reminder email will come 1 week before expiry.'}</p></>) : (<><h3 style={{ margin: 0 }}>⛔ 10 FREE Used - Pay ₦5,000 for 3 Months UNLIMITED</h3><p style={{ margin: '6px 0 0' }}>{candidateSub()?.candidateAccessUntil && candidateSub()?.candidateAccessUntil !== '-' ? 'Your last subscription expired on ' + candidateSub()?.candidateAccessUntil + '. ' : ''}Pay ₦5,000 ONCE to apply UNLIMITED for 3 Months. Note: All funds received are non-refundable.</p><button className="btn-gold" style={{ marginTop: 10 }} onClick={() => { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); }}>Pay ₦5,000 - 3 Months Unlimited →</button></>)}</div>
+    {user?.role === 'candidate' && myCand && (<div className="section"><h2>My Profile - {myCand.name} (ID: {myCand.id})</h2><p>Phone: {myCand.phone} | Address: {myCand.address}</p><div style={{ background: candidateFreeAppsLeft() > 0 ? '#E6F4EA' : candidateHasActiveSub() ? '#E6F4EA' : '#FFF3CD', border: candidateFreeAppsLeft() > 0 || candidateHasActiveSub() ? '2px solid #0E7A3E' : '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16 }}>{candidateFreeAppsLeft() > 0 ? (<><h3 style={{ margin: 0 }}>🎁 FREE Applications Left: {candidateFreeAppsLeft()} / 10</h3><p style={{ margin: '6px 0 0' }}>You have applied for {candidateAppsCount()} job(s). After 10 FREE, pay ₦5,000 ONCE for 3 Months UNLIMITED.</p></>) : candidateHasActiveSub() ? (<><h3 style={{ margin: 0 }}>✅ UNLIMITED Active Until {candidateSub()?.candidateAccessUntil} - {candidateDaysLeft()} days left</h3></>) : (<><h3 style={{ margin: 0 }}>⛔ 10 FREE Used - Pay ₦5,000 for 3 Months UNLIMITED</h3><button className="btn-gold" style={{ marginTop: 10 }} onClick={() => { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); }}>Pay ₦5,000 - 3 Months Unlimited →</button></>)}</div>
     <p style={{ fontSize: 14, color: '#6B7280' }}>Visibility: <b>{myCand.visibility === 'private' ? '🔒 Private (Employers cannot see your CV)' : '🌍 Public (Employers can see your CV)'}</b> | CV Status: <b>{(myCand.cvVersions || []).length ? (myCand.cvVersions[myCand.cvVersions.length - 1].name + ' - CURRENT') : '❌ No CV Uploaded Yet'}</b></p>
-    <h3>📤 Upload / Replace CV</h3><p style={{ fontSize: 13, color: '#6B7280' }}>Your latest CV is CURRENT. Old CVs go to Archive. Employers see BOTH Current + Archive.</p>
-    <input type="file" accept=".pdf,.doc,.docx" onChange={e => setSelectedFile(e.target.files[0])} />
-    <button className="btn-navy" onClick={() => uploadCV(myCand.id)} disabled={!selectedFile}>Upload CV</button>
-    {uploadStatus && <p style={{ color: '#0E7A3E', fontWeight: 700 }}>{uploadStatus}</p>}
-    <h3>📄 My CVs</h3>
-    {(myCand.cvVersions || []).length === 0 && <p>No CV yet. Upload one above.</p>}
-    {(myCand.cvVersions || []).map((v, i) => (
-      <div key={i} style={{ border: '1px solid #DDD', padding: 10, marginBottom: 8, borderRadius: 6 }}>
-        <b>{v.name}</b> - {v.size} - {v.date} {i === (myCand.cvVersions || []).length - 1 ? ' ✅ CURRENT' : ' 📦 ARCHIVE'}
-      </div>
-    ))}
-    <h3>📩 My Applications - {candidateAppsCount()} Total</h3>
-    {(applicationsDB || []).filter(a => a.candidateEmail === user.email).length === 0 && <p>No applications yet. <Link to="/jobs">Browse Jobs →</Link></p>}
-    {(applicationsDB || []).filter(a => a.candidateEmail === user.email).map(a => (
-      <div key={a.id} style={{ border: '1px solid #DDD', padding: 10, marginBottom: 8, borderRadius: 6 }}>
-        <b>{a.jobTitle} - {a.company}</b> - Status: <b>{a.status}</b> - {a.date}
-      </div>
-    ))}
-    <button className="btn-navy" onClick={() => { window.location.href = '/jobs'; }}>Browse Jobs →</button>
-    </div>)}
+    <h3>📤 Upload / Replace CV</h3><input type="file" accept=".pdf,.doc,.docx" onChange={e => setSelectedFile(e.target.files[0])} /><button className="btn-navy" onClick={() => uploadCV(myCand.id)} disabled={!selectedFile}>Upload CV</button>{uploadStatus && <p style={{ color: '#0E7A3E', fontWeight: 700 }}>{uploadStatus}</p>}
+    <h3>📩 My Applications - {candidateAppsCount()} Total</h3>{(applicationsDB || []).filter(a => a.candidateEmail === user.email).map(a => (<div key={a.id} style={{ border: '1px solid #DDD', padding: 10, marginBottom: 8, borderRadius: 6 }}><b>{a.jobTitle} - {a.company}</b> - Status: <b>{a.status}</b> - {a.date}</div>))}
+    <button className="btn-navy" onClick={() => { window.location.href = '/jobs'; }}>Browse Jobs →</button></div>)}
 
-    {/* ===== EMPLOYER DASHBOARD BEGIN ===== */}
-    {user?.role === 'employer' && currentEmployer && (<div className="section"><h2>My Company - {currentEmployer.name}</h2>
-    <p>Email: {currentEmployer.email} | Phone: {currentEmployer.phone || '-'}</p>
-    <div style={{ background: currentEmployer.paid ? '#E6F4EA' : '#FFF3CD', border: '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16 }}>
-      <h3 style={{ margin: 0 }}>Status: {currentEmployer.status} | Paid: {currentEmployer.paid ? 'YES ✅' : 'NO ❌'} | Access Until: {currentEmployer.accessUntil || '-'}</h3>
-      {!currentEmployer.paid && <><p>Listing is FREE. Pay ₦10,000 to Post Jobs / Invite / Reject. Note: All funds received are non-refundable.</p><button className="btn-gold" onClick={() => { setPaymentFor('Employer - ₦10,000 / 3 Months'); setShowPayment(true); }}>Pay ₦10,000 →</button></>}
-      {currentEmployer.paid && !currentEmployer.canInvite && <p>⏳ Paid - Waiting Admin Approval. Admin will approve you shortly.</p>}
-      {currentEmployer.paid && currentEmployer.canInvite && <p>✅ Approved - You can Post Jobs / Invite / Reject.</p>}
-    </div>
-    <h3>🪪 My Identification</h3>
-    <p style={{ fontSize: 13, color: '#6B7280' }}>Your ID is LOCKED at registration. You cannot change it. Only Super Admin can see the full number.</p>
-    <p><b>{currentEmployer.idType || 'None'} - {currentEmployer.idNumber ? '****' + String(currentEmployer.idNumber).slice(-4) : 'No ID'}</b> {currentEmployer.idVerified ? ' ✅ Verified' : ''}</p>
-    <h3>📝 Post New Job</h3>
-    <input placeholder="Job Title *" value={newJob.title} onChange={e => setNewJob({ ...newJob, title: e.target.value })} />
-    <input placeholder="Location *" value={newJob.location} onChange={e => setNewJob({ ...newJob, location: e.target.value })} />
-    <input placeholder="Salary e.g. 150000" value={newJob.salary} onChange={e => setNewJob({ ...newJob, salary: e.target.value })} />
-    <textarea placeholder="Job Description" value={newJob.desc} onChange={e => setNewJob({ ...newJob, desc: e.target.value })} rows={3} style={{ width: '100%' }} />
-    <button className="btn-navy" onClick={postNewJob}>Post Job →</button>
-    <h3>📋 My Jobs</h3>
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Title</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Location</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Salary</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Action</th></tr></thead><tbody>
-    {(jobs || []).filter(j => (j.employerEmail || '').toLowerCase() === (user.email || '').toLowerCase()).map(j => (
-      <tr key={j.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{j.title}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.location}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.salary}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => deleteJob(j.id)}>Delete</button></td></tr>
-    ))}
-    </tbody></table>
-    <h3>📩 Applicants To My Jobs</h3>
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Candidate</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Job</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Action</th></tr></thead><tbody>
-    {(applicationsDB || []).filter(a => (a.employerEmail || '').toLowerCase() === (user.email || '').toLowerCase()).map(a => (
-      <tr key={a.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.candidateName}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.jobTitle}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) inviteCandidate(c, a); }}>Invite</button> <button className="btn-outline" onClick={() => { const c = candidates.find(x => (x.email || '').toLowerCase() === (a.candidateEmail || '').toLowerCase()); if (c) rejectCandidate(c, a); }}>Reject</button></td></tr>
-    ))}
-    </tbody></table>
-    </div>)}
+    {user?.role === 'employer' && currentEmployer && (<div className="section"><h2>My Company - {currentEmployer.name}</h2><p>Email: {currentEmployer.email} | Phone: {currentEmployer.phone || '-'}</p><div style={{ background: currentEmployer.paid ? '#E6F4EA' : '#FFF3CD', border: '2px solid #D4AF37', padding: 16, borderRadius: 8, marginBottom: 16 }}><h3 style={{ margin: 0 }}>Status: {currentEmployer.status} | Paid: {currentEmployer.paid ? 'YES ✅' : 'NO ❌'} | Access Until: {currentEmployer.accessUntil || '-'}</h3>{!currentEmployer.paid && <><p>Listing is FREE. Pay ₦10,000 to Post Jobs / Invite / Reject.</p><button className="btn-gold" onClick={() => { setPaymentFor('Employer - ₦10,000 / 3 Months'); setShowPayment(true); }}>Pay ₦10,000 →</button></>}{currentEmployer.paid && !currentEmployer.canInvite && <p>⏳ Paid - Waiting Admin Approval.</p>}{currentEmployer.paid && currentEmployer.canInvite && <p>✅ Approved - You can Post Jobs / Invite / Reject.</p>}</div><h3>🪪 My Identification</h3><p><b>{currentEmployer.idType || 'None'} - {currentEmployer.idNumber ? '****' + String(currentEmployer.idNumber).slice(-4) : 'No ID'}</b> {currentEmployer.idVerified ? ' ✅ Verified' : ''}</p><h3>📝 Post New Job</h3><input placeholder="Job Title *" value={newJob.title} onChange={e => setNewJob({ ...newJob, title: e.target.value })} /><input placeholder="Location *" value={newJob.location} onChange={e => setNewJob({ ...newJob, location: e.target.value })} /><input placeholder="Salary e.g. 150000" value={newJob.salary} onChange={e => setNewJob({ ...newJob, salary: e.target.value })} /><textarea placeholder="Job Description" value={newJob.desc} onChange={e => setNewJob({ ...newJob, desc: e.target.value })} rows={3} style={{ width: '100%' }} /><button className="btn-navy" onClick={postNewJob}>Post Job →</button></div>)}
 
-    {/* ===== ADMIN / SUPER ADMIN DASHBOARD - SEPARATE TABS ===== */}
     {(user?.role === 'admin' || user?.role === 'super_admin') && (<div className="section"><h2>{isSuperAdmin ? '👑 Super Admin Dashboard' : '🛡️ Admin Dashboard'} - {user.name}</h2>
     <p>Employers: {(employers || []).length} | Candidates: {(candidates || []).length} | Jobs: {(jobs || []).length} | Applications: {(applicationsDB || []).length}</p>
-
-    {/* ===== TABS BAR ===== */}
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16, borderBottom: '2px solid #0B2C4A', paddingBottom: 10 }}>
-      <button className={adminTab === 'employers' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('employers')}>🏢 Employers ({(employers || []).length})</button>
-      <button className={adminTab === 'candidates' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('candidates')}>👥 Candidates ({(candidates || []).length})</button>
-      <button className={adminTab === 'jobs' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('jobs')}>💼 Jobs ({(jobs || []).length})</button>
-      <button className={adminTab === 'applications' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('applications')}>📩 Applications ({(applicationsDB || []).length})</button>
-      <button className={adminTab === 'add' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('add')}>➕ Add / Admins</button>
-      <button className={adminTab === 'activity' ? 'btn-navy' : 'btn-outline'} onClick={() => setAdminTab('activity')}>📊 Activity</button>
+      <button className={adminTab === 'employers' ? 'btn-navy' : 'btn-outline'} onClick={() => { setAdminTab('employers'); setEditEmp(null); setEditCand(null); setEditJob(null); setAdminPage(1); }}>🏢 Employers ({(employers || []).length})</button>
+      <button className={adminTab === 'candidates' ? 'btn-navy' : 'btn-outline'} onClick={() => { setAdminTab('candidates'); setEditEmp(null); setEditCand(null); setEditJob(null); setAdminPage(1); }}>👥 Candidates ({(candidates || []).length})</button>
+      <button className={adminTab === 'jobs' ? 'btn-navy' : 'btn-outline'} onClick={() => { setAdminTab('jobs'); setEditEmp(null); setEditCand(null); setEditJob(null); setAdminPage(1); }}>💼 Jobs ({(jobs || []).length})</button>
+      <button className={adminTab === 'applications' ? 'btn-navy' : 'btn-outline'} onClick={() => { setAdminTab('applications'); setEditEmp(null); setEditCand(null); setEditJob(null); setAdminPage(1); }}>📩 Applications ({(applicationsDB || []).length})</button>
+      <button className={adminTab === 'add' ? 'btn-navy' : 'btn-outline'} onClick={() => { setAdminTab('add'); setEditEmp(null); setEditCand(null); setEditJob(null); setAdminPage(1); }}>➕ Add / Admins</button>
+      <button className={adminTab === 'activity' ? 'btn-navy' : 'btn-outline'} onClick={() => { setAdminTab('activity'); setEditEmp(null); setEditCand(null); setEditJob(null); setAdminPage(1); }}>📊 Activity</button>
     </div>
-
-    {/* ===== EDIT FORMS AT TOP - id="edit-form-top" so Part 3 auto-scrolls here ===== */}
     <div id="edit-form-top"></div>
 
-    {/* ===== EDIT EMPLOYER FORM - AT TOP ===== */}
-    {editEmp && (<div className="section" style={{ border: '3px solid #0B2C4A' }}><h2>✏️ Edit Employer - {editEmp.name}</h2>
+    {adminTab === 'employers' && editEmp && (<div className="section" style={{ border: '3px solid #0B2C4A' }}><h2>✏️ Edit Employer - {editEmp.name}</h2>
     <p style={{ fontSize: 13, color: '#6B7280' }}>ID: {editEmp.id} | Email: {editEmp.email} | Phone: {editEmp.phone || '-'} | Paid: {editEmp.paid ? 'YES ✅' : 'NO ❌'}</p>
-    <label>Company Name {isSuperAdmin ? '- Super Admin Can Change' : '- 🔒 LOCKED - Only Super Admin Can Change Name'}</label>
-    <input value={editEmp.name} disabled={!isSuperAdmin} style={isSuperAdmin ? {} : { background: '#F0F0F0', color: '#888', cursor: 'not-allowed' }} onChange={e => setEditEmp({ ...editEmp, name: e.target.value })} />
-    {!isSuperAdmin && <p style={{ fontSize: 13, color: '#DC3545', margin: '4px 0 10px' }}>⛔ As Admin you cannot change employer name. Ask Super Admin.</p>}
-    <label>Email {isSuperAdmin ? '- Super Admin Can Change' : '- 🔒 LOCKED - Only Super Admin Can Change Email'}</label>
-    <input value={editEmp.email} disabled={!isSuperAdmin} style={isSuperAdmin ? {} : { background: '#F0F0F0', color: '#888', cursor: 'not-allowed' }} onChange={e => setEditEmp({ ...editEmp, email: e.target.value })} />
-    {!isSuperAdmin && <p style={{ fontSize: 13, color: '#DC3545', margin: '4px 0 10px' }}>⛔ As Admin you cannot change employer email. Ask Super Admin.</p>}
-    <label>Identification - {isSuperAdmin ? '👑 SUPER ADMIN - View Only - Cannot Change If Saved' : '🔒 LOCKED - No One Can Edit ID After Registration'}</label>
-    {isSuperAdmin ? (
-      <>
-        <input value={editEmp.idNumber || editEmp.nin || editEmp.NIN || editEmp.idNo || ''} disabled readOnly placeholder="No ID Saved - Add Once Below" style={{ background: '#FFF8E1', fontWeight: 700, width: '100%' }} />
-        <p style={{ fontSize: 13, color: '#6B7280', margin: '4px 0 10px' }}>Full NIN / BVN / PVC / Passport shown to Super Admin ONLY. Read-only, cannot change if already saved.{!(editEmp.idNumber || editEmp.nin || editEmp.NIN || editEmp.idNo) && ' This employer has NO ID saved - registered before NIN was required.'}</p>
-        {!(editEmp.idNumber || editEmp.nin || editEmp.NIN || editEmp.idNo) && (
-          <>
-            <label>⚠️ No ID Found - Super Admin Add Once (Locks After Save)</label>
-            <select value={editEmp.idType || 'NIN'} onChange={e => setEditEmp({ ...editEmp, idType: e.target.value })} style={{ width: '100%' }}><option value="NIN">NIN</option><option value="BVN">BVN</option><option value="PVC">PVC</option><option value="Passport">Passport</option></select>
-            <input value={editEmp.newIdNumber || ''} onChange={e => setEditEmp({ ...editEmp, newIdNumber: e.target.value })} placeholder="Enter Full NIN / ID Number Once" style={{ width: '100%', marginTop: 8 }} />
-            <p style={{ fontSize: 13, color: '#DC3545', margin: '4px 0 10px' }}>After you save once, this field locks forever. Double-check before saving.</p>
-          </>
-        )}
-      </>
-    ) : (
-      <>
-        <input value={(editEmp.idType || 'None') + ' - ' + (editEmp.idNumber ? '****' + String(editEmp.idNumber).slice(-4) : 'No ID')} disabled style={{ background: '#F0F0F0', color: '#888', cursor: 'not-allowed', width: '100%' }} />
-        <p style={{ fontSize: 13, color: '#6B7280', margin: '4px 0 10px' }}>ID Number is masked: only last 4 shown. Full number is never displayed to non-Super Admin.</p>
-      </>
-    )}
-    <label>Password - Admin Can Change</label>
-    <input value={editEmp.password || ''} onChange={e => setEditEmp({ ...editEmp, password: e.target.value })} placeholder="New password for this employer" />
-    <label>Suspend Account?</label>
-    <select value={editEmp.suspended ? 'YES' : 'NO'} onChange={e => setEditEmp({ ...editEmp, suspended: e.target.value === 'YES', status: e.target.value === 'YES' ? 'SUSPENDED' : 'APPROVED', canInvite: e.target.value === 'YES' ? false : editEmp.canInvite })}><option value="NO">NO - Active</option><option value="YES">YES - Suspended / Blocked</option></select>
-    <label>Suspend Reason</label>
-    <input value={editEmp.suspendReason || ''} onChange={e => setEditEmp({ ...editEmp, suspendReason: e.target.value })} placeholder="e.g. Defaulted / Fraud / Abuse" />
-    <label>Status</label>
-    <input value={editEmp.status} onChange={e => setEditEmp({ ...editEmp, status: e.target.value })} />
-    <label>Access Until (YYYY-MM-DD)</label>
-    <input value={editEmp.accessUntil || ''} onChange={e => setEditEmp({ ...editEmp, accessUntil: e.target.value })} />
-    <label>Paid?</label>
-    <select value={editEmp.paid ? 'YES' : 'NO'} onChange={e => setEditEmp({ ...editEmp, paid: e.target.value === 'YES' })}><option value="YES">YES - Paid</option><option value="NO">NO - Not Paid</option></select>
-    <label>Can Invite / View CVs?</label>
-    <select value={editEmp.canInvite ? 'YES' : 'NO'} onChange={e => setEditEmp({ ...editEmp, canInvite: e.target.value === 'YES' })}><option value="YES">YES - Approved</option><option value="NO">NO - Not approved</option></select>
-    <button className="btn-navy" style={{ marginTop: 10 }} onClick={() => {
-      const oldEmp = (employers || []).find(e => e.id === editEmp.id);
-      const oldEmail = (oldEmp?.email || '').toLowerCase();
-      const newEmail = (editEmp.email || '').toLowerCase();
-      const emailChanged = oldEmail && newEmail !== oldEmail;
-      if (emailChanged && !isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can change employer email. Email not changed.', 'Back', '/dashboard');
-      if (!isSuperAdmin && (editEmp.name || '') !== (oldEmp?.name || '')) return showError('Super Admin Only', 'Only Super Admin can change employer name. Name not changed.', 'Back', '/dashboard');
-      const oneTimeId = (isSuperAdmin && editEmp.newIdNumber && !(oldEmp?.idNumber || oldEmp?.nin)) ? editEmp.newIdNumber.trim() : null;
-      const finalEmp = { ...editEmp, name: isSuperAdmin ? editEmp.name : oldEmp?.name || editEmp.name, email: emailChanged ? editEmp.email : oldEmp?.email || editEmp.email, idType: oldEmp?.idType || editEmp.idType, idNumber: oldEmp?.idNumber || oldEmp?.nin || oneTimeId || editEmp.idNumber, idVerified: (oldEmp?.idNumber || oldEmp?.nin || oneTimeId) ? true : (oldEmp?.idVerified || false) };
-      delete finalEmp.newIdNumber;
-      delete finalEmp.nin;
-      delete finalEmp.NIN;
-      delete finalEmp.idNo;
-      setEmployers((employers || []).map(e => e.id === finalEmp.id ? finalEmp : e));
-      setUsersDB((usersDB || []).map(u => (u.email || '').toLowerCase() === oldEmail ? { ...u, name: finalEmp.name, email: finalEmp.email, password: finalEmp.password || u.password } : u));
-      if (emailChanged) {
-        setJobs((jobs || []).map(j => (j.employerEmail || '').toLowerCase() === oldEmail ? { ...j, employerEmail: finalEmp.email, company: finalEmp.name } : j));
-        setApplicationsDB((applicationsDB || []).map(a => (a.employerEmail || '').toLowerCase() === oldEmail ? { ...a, employerEmail: finalEmp.email, company: finalEmp.name } : a));
-      }
-      addActivity('Admin edited employer ' + finalEmp.name + ' (' + finalEmp.email + ')' + (oneTimeId ? ' - Super Admin added ID once - now LOCKED' : ''));
-      setEditEmp(null);
-      showSuccess('Employer updated' + (oneTimeId ? ' - ID added once and LOCKED. Full NIN now visible to Super Admin only.' : '.'));
-    }}>💾 Save Employer</button>
-    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditEmp(null)}>Close</button>
-    </div>)}
+    <label>Company Name {isSuperAdmin ? '- Super Admin Can Change' : '- 🔒 LOCKED - Only Super Admin Can Change Name'}</label><input value={editEmp.name} disabled={!isSuperAdmin} style={isSuperAdmin ? {} : { background: '#F0F0F0', color: '#888', cursor: 'not-allowed' }} onChange={e => setEditEmp({ ...editEmp, name: e.target.value })} />
+    <label>Email {isSuperAdmin ? '- Super Admin Can Change' : '- 🔒 LOCKED - Only Super Admin Can Change Email'}</label><input value={editEmp.email} disabled={!isSuperAdmin} style={isSuperAdmin ? {} : { background: '#F0F0F0', color: '#888', cursor: 'not-allowed' }} onChange={e => setEditEmp({ ...editEmp, email: e.target.value })} />
+    <label>Identification - {isSuperAdmin ? '👑 SUPER ADMIN - View Only - Cannot Change If Saved' : '🔒 LOCKED'}</label>
+    {isSuperAdmin ? (<><input value={editEmp.idNumber || editEmp.nin || editEmp.NIN || editEmp.idNo || ''} disabled readOnly placeholder="No ID Saved - Add Once Below" style={{ background: '#FFF8E1', fontWeight: 700, width: '100%' }} /><p style={{ fontSize: 13, color: '#6B7280', margin: '4px 0 10px' }}>Full NIN / BVN / PVC / Passport shown to Super Admin ONLY.{!(editEmp.idNumber || editEmp.nin || editEmp.NIN || editEmp.idNo) && ' This employer has NO ID saved - registered before NIN was required.'}</p>{!(editEmp.idNumber || editEmp.nin || editEmp.NIN || editEmp.idNo) && (<><label>⚠️ No ID Found - Super Admin Add Once (Locks After Save)</label><select value={editEmp.idType || 'NIN'} onChange={e => setEditEmp({ ...editEmp, idType: e.target.value })} style={{ width: '100%' }}><option value="NIN">NIN</option><option value="BVN">BVN</option><option value="PVC">PVC</option><option value="Passport">Passport</option></select><input value={editEmp.newIdNumber || ''} onChange={e => setEditEmp({ ...editEmp, newIdNumber: e.target.value })} placeholder="Enter Full NIN / ID Number Once" style={{ width: '100%', marginTop: 8 }} /><p style={{ fontSize: 13, color: '#DC3545', margin: '4px 0 10px' }}>After you save once, this field locks forever. Double-check before saving.</p></>)}</>) : (<><input value={(editEmp.idType || 'None') + ' - ' + (editEmp.idNumber ? '****' + String(editEmp.idNumber).slice(-4) : 'No ID')} disabled style={{ background: '#F0F0F0', color: '#888', cursor: 'not-allowed', width: '100%' }} /></>)}
+    <label>Password - Admin Can Change</label><input value={editEmp.password || ''} onChange={e => setEditEmp({ ...editEmp, password: e.target.value })} placeholder="New password for this employer" />
+    <label>Suspend Account?</label><select value={editEmp.suspended ? 'YES' : 'NO'} onChange={e => setEditEmp({ ...editEmp, suspended: e.target.value === 'YES', status: e.target.value === 'YES' ? 'SUSPENDED' : 'APPROVED', canInvite: e.target.value === 'YES' ? false : editEmp.canInvite })}><option value="NO">NO - Active</option><option value="YES">YES - Suspended / Blocked</option></select>
+    <label>Suspend Reason</label><input value={editEmp.suspendReason || ''} onChange={e => setEditEmp({ ...editEmp, suspendReason: e.target.value })} placeholder="e.g. Defaulted / Fraud / Abuse" />
+    <label>Status</label><input value={editEmp.status} onChange={e => setEditEmp({ ...editEmp, status: e.target.value })} />
+    <label>Access Until (YYYY-MM-DD)</label><input value={editEmp.accessUntil || ''} onChange={e => setEditEmp({ ...editEmp, accessUntil: e.target.value })} />
+    <label>Paid?</label><select value={editEmp.paid ? 'YES' : 'NO'} onChange={e => setEditEmp({ ...editEmp, paid: e.target.value === 'YES' })}><option value="YES">YES - Paid</option><option value="NO">NO - Not Paid</option></select>
+    <label>Can Invite / View CVs?</label><select value={editEmp.canInvite ? 'YES' : 'NO'} onChange={e => setEditEmp({ ...editEmp, canInvite: e.target.value === 'YES' })}><option value="YES">YES - Approved</option><option value="NO">NO - Not approved</option></select>
+    <button className="btn-navy" style={{ marginTop: 10 }} onClick={() => { const oldEmp = (employers || []).find(e => e.id === editEmp.id); const oldEmail = (oldEmp?.email || '').toLowerCase(); const newEmail = (editEmp.email || '').toLowerCase(); const emailChanged = oldEmail && newEmail !== oldEmail; if (emailChanged && !isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can change employer email. Email not changed.', 'Back', '/dashboard'); if (!isSuperAdmin && (editEmp.name || '') !== (oldEmp?.name || '')) return showError('Super Admin Only', 'Only Super Admin can change employer name. Name not changed.', 'Back', '/dashboard'); const oneTimeId = (isSuperAdmin && editEmp.newIdNumber && !(oldEmp?.idNumber || oldEmp?.nin)) ? editEmp.newIdNumber.trim() : null; const finalEmp = { ...editEmp, name: isSuperAdmin ? editEmp.name : oldEmp?.name || editEmp.name, email: emailChanged ? editEmp.email : oldEmp?.email || editEmp.email, idType: oldEmp?.idType || editEmp.idType, idNumber: oldEmp?.idNumber || oldEmp?.nin || oneTimeId || editEmp.idNumber, idVerified: (oldEmp?.idNumber || oldEmp?.nin || oneTimeId) ? true : (oldEmp?.idVerified || false) }; delete finalEmp.newIdNumber; delete finalEmp.nin; delete finalEmp.NIN; delete finalEmp.idNo; setEmployers((employers || []).map(e => e.id === finalEmp.id ? finalEmp : e)); setUsersDB((usersDB || []).map(u => (u.email || '').toLowerCase() === oldEmail ? { ...u, name: finalEmp.name, email: finalEmp.email, password: finalEmp.password || u.password } : u)); if (emailChanged) { setJobs((jobs || []).map(j => (j.employerEmail || '').toLowerCase() === oldEmail ? { ...j, employerEmail: finalEmp.email, company: finalEmp.name } : j)); setApplicationsDB((applicationsDB || []).map(a => (a.employerEmail || '').toLowerCase() === oldEmail ? { ...a, employerEmail: finalEmp.email, company: finalEmp.name } : a)); } addActivity('Admin edited employer ' + finalEmp.name + ' (' + finalEmp.email + ')' + (oneTimeId ? ' - Super Admin added ID once - now LOCKED' : '')); setEditEmp(null); showSuccess('Employer updated' + (oneTimeId ? ' - ID added once and LOCKED. Full NIN now visible to Super Admin only.' : '.')); }}>💾 Save Employer</button>
+    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditEmp(null)}>Close</button></div>)}
 
-    {/* ===== EDIT CANDIDATE FORM - AT TOP ===== */}
-    {editCand && (<div className="section" style={{ border: '3px solid #0B2C4A' }}><h2>✏️ Edit Candidate - {editCand.name}</h2>
+    {adminTab === 'candidates' && editCand && (<div className="section" style={{ border: '3px solid #0B2C4A' }}><h2>✏️ Edit Candidate - {editCand.name}</h2>
     <p style={{ fontSize: 13, color: '#6B7280' }}>ID: {editCand.id} | Email: {editCand.email} | Paid: {editCand.candidatePaid ? 'YES ✅' : 'NO ❌'}</p>
-    <label>Full Name</label>
-    <input value={editCand.name || ''} onChange={e => setEditCand({ ...editCand, name: e.target.value })} />
-    <label>Email</label>
-    <input value={editCand.email || ''} onChange={e => setEditCand({ ...editCand, email: e.target.value })} />
-    <label>Phone</label>
-    <input value={editCand.phone || ''} onChange={e => setEditCand({ ...editCand, phone: e.target.value })} />
-    <label>Location</label>
-    <input value={editCand.location || ''} onChange={e => setEditCand({ ...editCand, location: e.target.value })} />
-    <label>Role / Skill</label>
-    <input value={editCand.role || ''} onChange={e => setEditCand({ ...editCand, role: e.target.value })} />
-    <label>Skills</label>
-    <input value={editCand.skills || ''} onChange={e => setEditCand({ ...editCand, skills: e.target.value })} />
-    <label>Paid? - Candidate ₦5,000</label>
-    <select value={editCand.candidatePaid ? 'YES' : 'NO'} onChange={e => setEditCand({ ...editCand, candidatePaid: e.target.value === 'YES' })}><option value="YES">YES - Paid</option><option value="NO">NO - Not Paid</option></select>
-    <label>Access Until (YYYY-MM-DD or -)</label>
-    <input value={editCand.candidateAccessUntil || ''} onChange={e => setEditCand({ ...editCand, candidateAccessUntil: e.target.value })} />
-    <label>Visibility</label>
-    <select value={editCand.visibility || 'public'} onChange={e => setEditCand({ ...editCand, visibility: e.target.value })}><option value="public">🌍 Public</option><option value="private">🔒 Private</option></select>
-    <button className="btn-navy" style={{ marginTop: 10 }} onClick={() => {
-      setCandidates((candidates || []).map(x => x.id === editCand.id ? { ...editCand } : x));
-      addActivity('Admin edited candidate ' + editCand.name + ' (' + editCand.email + ')');
-      setEditCand(null);
-      showSuccess('Candidate updated.');
-    }}>💾 Save Candidate</button>
-    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditCand(null)}>Close</button>
+    <label>Full Name</label><input value={editCand.name || ''} onChange={e => setEditCand({ ...editCand, name: e.target.value })} />
+    <label>Email</label><input value={editCand.email || ''} onChange={e => setEditCand({ ...editCand, email: e.target.value })} />
+    <label>Password - Admin Can Change (Forgot Password backup)</label><input value={editCand.password || ''} onChange={e => setEditCand({ ...editCand, password: e.target.value })} placeholder="New password for this candidate" />
+    <label>Phone</label><input value={editCand.phone || ''} onChange={e => setEditCand({ ...editCand, phone: e.target.value })} />
+    <label>Location</label><input value={editCand.location || ''} onChange={e => setEditCand({ ...editCand, location: e.target.value })} />
+    <label>Role / Skill</label><input value={editCand.role || ''} onChange={e => setEditCand({ ...editCand, role: e.target.value })} />
+    <label>Skills</label><input value={editCand.skills || ''} onChange={e => setEditCand({ ...editCand, skills: e.target.value })} />
+    <label>Paid? - Candidate ₦5,000</label><select value={editCand.candidatePaid ? 'YES' : 'NO'} onChange={e => setEditCand({ ...editCand, candidatePaid: e.target.value === 'YES' })}><option value="YES">YES - Paid</option><option value="NO">NO - Not Paid</option></select>
+    <label>Access Until (YYYY-MM-DD or -)</label><input value={editCand.candidateAccessUntil || ''} onChange={e => setEditCand({ ...editCand, candidateAccessUntil: e.target.value })} />
+    <label>Visibility</label><select value={editCand.visibility || 'public'} onChange={e => setEditCand({ ...editCand, visibility: e.target.value })}><option value="public">🌍 Public</option><option value="private">🔒 Private</option></select>
+    <button className="btn-navy" style={{ marginTop: 10 }} onClick={() => { setCandidates((candidates || []).map(x => x.id === editCand.id ? { ...editCand } : x)); setUsersDB((usersDB || []).map(u => (u.email || '').toLowerCase() === (editCand.email || '').toLowerCase() ? { ...u, name: editCand.name, email: editCand.email, password: editCand.password || u.password } : u)); addActivity('Admin edited candidate ' + editCand.name + ' (' + editCand.email + ')'); setEditCand(null); showSuccess('Candidate updated.'); }}>💾 Save Candidate</button>
+    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditCand(null)}>Close</button></div>)}
+
+    {adminTab === 'jobs' && editJob && (<div style={{ border: '2px solid #0B2C4A', padding: 12, borderRadius: 8, marginTop: 10 }}><h4>✏️ Edit Job - {editJob.title}</h4><input placeholder="Job Title" value={editJob.title} onChange={e => setEditJob({ ...editJob, title: e.target.value })} /><input placeholder="Location" value={editJob.location} onChange={e => setEditJob({ ...editJob, location: e.target.value })} /><input placeholder="Salary" value={editJob.salary} onChange={e => setEditJob({ ...editJob, salary: e.target.value })} /><textarea placeholder="Description" value={editJob.desc || editJob.description || ''} onChange={e => setEditJob({ ...editJob, desc: e.target.value, description: e.target.value })} rows={3} style={{ width: '100%' }} /><button className="btn-navy" onClick={saveEditedJob}>Save Job</button> <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditJob(null)}>Close</button></div>)}
+
+    {adminTab === 'employers' && (<><h3>🏢 Employers - {(employers || []).length}</h3><p style={{ fontSize: 13, color: '#6B7280' }}>Page {adminPage} of {Math.max(1, Math.ceil((employers || []).length / 25))}</p><table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Paid</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>ID</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>{(employers || []).slice((adminPage - 1) * 25, adminPage * 25).map(e => (<tr key={e.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{e.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{e.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.paid ? 'YES ✅' : 'NO ❌'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.idType || 'None'} - {e.idNumber ? '****' + String(e.idNumber).slice(-4) : 'No ID'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => setEditEmp({ ...e })}>Edit →</button> <button className="btn-gold" onClick={() => approveEmployer(e.id)}>✅ Approve</button> {isSuperAdmin && <button className="btn-outline" onClick={() => askDeleteEmployer(e)}>Delete</button>}</td></tr>))}</tbody></table><div style={{ marginTop: 10 }}><button className="btn-outline" disabled={adminPage <= 1} onClick={() => setAdminPage(adminPage - 1)}>← Prev</button> <span style={{ margin: '0 10px' }}>Page {adminPage} / {Math.max(1, Math.ceil((employers || []).length / 25))}</span> <button className="btn-outline" disabled={adminPage >= Math.ceil((employers || []).length / 25)} onClick={() => setAdminPage(adminPage + 1)}>Next →</button></div></>)}
+
+    {adminTab === 'candidates' && (<><h3>👥 Candidates - {(candidates || []).length}</h3><p style={{ fontSize: 13, color: '#6B7280' }}>Page {adminPage} of {Math.max(1, Math.ceil((candidates || []).length / 25))}</p><table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Paid</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Access Until</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>{(candidates || []).slice((adminPage - 1) * 25, adminPage * 25).map(c => (<tr key={c.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{c.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidatePaid ? 'YES ✅' : 'NO ❌'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidateAccessUntil || '-'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidateAwaitVerification ? '⏳ AWAIT VERIFICATION' : ''} {c.disabled ? '🚫 DISABLED' : ''}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => setEditCand({ ...c })}>Edit →</button> <button className="btn-outline" onClick={() => toggleDisableCandidate(c)}>{c.disabled ? 'Enable' : 'Disable'}</button> {isSuperAdmin && <button className="btn-outline" onClick={() => askDeleteCandidate(c)}>Delete</button>}</td></tr>))}</tbody></table><div style={{ marginTop: 10 }}><button className="btn-outline" disabled={adminPage <= 1} onClick={() => setAdminPage(adminPage - 1)}>← Prev</button> <span style={{ margin: '0 10px' }}>Page {adminPage} / {Math.max(1, Math.ceil((candidates || []).length / 25))}</span> <button className="btn-outline" disabled={adminPage >= Math.ceil((candidates || []).length / 25)} onClick={() => setAdminPage(adminPage + 1)}>Next →</button></div></>)}
+
+    {adminTab === 'jobs' && (<><h3>💼 Jobs - {(jobs || []).length}</h3><p style={{ fontSize: 13, color: '#6B7280' }}>Page {adminPage} of {Math.max(1, Math.ceil((jobs || []).length / 25))} - 25 per page</p><table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Title</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Company</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Location</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Salary</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>{(jobs || []).slice((adminPage - 1) * 25, adminPage * 25).map(j => (<tr key={j.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{j.title}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.company}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.location}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.salary}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => setEditJob({ ...j })}>Edit Job</button> <button className="btn-outline" onClick={() => deleteJob(j.id)}>Delete Job</button></td></tr>))}</tbody></table><div style={{ marginTop: 10 }}><button className="btn-outline" disabled={adminPage <= 1} onClick={() => setAdminPage(adminPage - 1)}>← Prev</button> <span style={{ margin: '0 10px' }}>Page {adminPage} / {Math.max(1, Math.ceil((jobs || []).length / 25))}</span> <button className="btn-outline" disabled={adminPage >= Math.ceil((jobs || []).length / 25)} onClick={() => setAdminPage(adminPage + 1)}>Next →</button></div></>)}
+
+    {adminTab === 'applications' && (<><h3>📩 Applications - {(applicationsDB || []).length}</h3><p style={{ fontSize: 13, color: '#6B7280' }}>Page {adminPage} of {Math.max(1, Math.ceil((applicationsDB || []).length / 25))}</p><table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Candidate</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Job</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Company</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Date</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Action</th></tr></thead><tbody>{(applicationsDB || []).slice((adminPage - 1) * 25, adminPage * 25).map(a => (<tr key={a.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.candidateName}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.jobTitle}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.company}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.date}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => deleteApplication(a.id)}>Delete</button></td></tr>))}</tbody></table><div style={{ marginTop: 10 }}><button className="btn-outline" disabled={adminPage <= 1} onClick={() => setAdminPage(adminPage - 1)}>← Prev</button> <span style={{ margin: '0 10px' }}>Page {adminPage} / {Math.max(1, Math.ceil((applicationsDB || []).length / 25))}</span> <button className="btn-outline" disabled={adminPage >= Math.ceil((applicationsDB || []).length / 25)} onClick={() => setAdminPage(adminPage + 1)}>Next →</button></div></>)}
+
+    {adminTab === 'add' && (<div><h3>➕ Add Candidate (Manual - No Email Verification Needed)</h3><p style={{ fontSize: 13, color: '#6B7280' }}>Use when candidate email has issues / code never arrives. They can login immediately.</p><input placeholder="Candidate Full Name *" value={newCandName} onChange={e => setNewCandName(e.target.value)} /><input placeholder="Candidate Email *" value={newCandEmail} onChange={e => setNewCandEmail(e.target.value)} /><input placeholder="Password * - Give to candidate" value={newCandPass} onChange={e => setNewCandPass(e.target.value)} /><input placeholder="Phone" value={newCandPhone} onChange={e => setNewCandPhone(e.target.value)} /><button className="btn-gold" onClick={() => { const nm = (newCandName || '').trim(); const em = (newCandEmail || '').trim().toLowerCase(); const pw = newCandPass || ''; if (!nm || !em || !em.includes('@')) return showError('Missing', 'Enter candidate name + valid email.', 'Back', '/dashboard'); if (!pw || pw.length < 6) return showError('Password Too Short', 'Password must be at least 6 characters.', 'Back', '/dashboard'); if ((candidates || []).some(c => (c.email || '').toLowerCase() === em)) return showError('Exists', 'Candidate already exists. Use Edit on Candidates tab to change password.', 'Back', '/dashboard'); const newC = { id: 'CAND-' + Date.now(), name: nm, email: em, password: pw, phone: newCandPhone || '', role: 'candidate', candidatePaid: false, candidateAccessUntil: '-', visibility: 'public', cvVersions: [], candidateAwaitVerification: false }; setCandidates([...(candidates || []), newC]); setUsersDB([...(usersDB || []), { name: nm, email: em, password: pw, role: 'candidate' }]); addActivity('Admin manually created candidate ' + nm + ' (' + em + ') - no email verification'); setNewCandName(''); setNewCandEmail(''); setNewCandPass(''); setNewCandPhone(''); showSuccess('Candidate created. They can login NOW with ' + em + ' / password you set.'); }}>Add Candidate - Manual →</button><hr /><h3>➕ Add Employer (FREE LISTING)</h3><input placeholder="Company Name *" value={newEmpName} onChange={e => setNewEmpName(e.target.value)} /><input placeholder="Company Email *" value={newEmpEmail} onChange={e => setNewEmpEmail(e.target.value)} /><input placeholder="Password *" value={newEmpPass} onChange={e => setNewEmpPass(e.target.value)} /><input placeholder="Phone" value={newEmpPhone} onChange={e => setNewEmpPhone(e.target.value)} /><button className="btn-navy" onClick={createEmployerByAdmin}>Add Employer - FREE LISTING →</button>{isSuperAdmin && (<><h3 style={{ marginTop: 20 }}>👑 Create Admin (Super Admin Only)</h3><input placeholder="Admin Name *" value={newAdminName} onChange={e => setNewAdminName(e.target.value)} /><input placeholder="Admin Email *" value={newAdminEmail} onChange={e => setNewAdminEmail(e.target.value)} /><input placeholder="Admin Password *" value={newAdminPass} onChange={e => setNewAdminPass(e.target.value)} /><button className="btn-gold" onClick={createAdmin}>Create Admin →</button><h4 style={{ marginTop: 16 }}>Admins - Manage</h4><table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>{(usersDB || []).filter(u => u.role === 'admin').map(a => (<tr key={a.email}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.suspended || a.disabled ? '🚫 SUSPENDED' : '✅ Active'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => toggleSuspendAdmin(a)}>{a.suspended || a.disabled ? 'Unsuspend' : 'Suspend'}</button> <button className="btn-outline" onClick={() => deleteAdmin(a)}>Delete</button></td></tr>))}</tbody></table></>)}</div>)}
+
+    {adminTab === 'activity' && (<div><h3>📊 Activity Log - Recent</h3>{(activities || []).slice(-20).reverse().map((a, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}>{a.date || ''} - {a.text || a.message || JSON.stringify(a)}</p>))}<button className="btn-outline" onClick={clearExpiredTracks}>Clear Expired Tracks (14+ Days)</button>{isSuperAdmin && <button className="btn-navy" style={{ marginLeft: 8 }} onClick={backupLoginLogs}>📥 Backup Login Archive</button>}</div>)}
     </div>)}
 
-    {/* ===== EDIT JOB FORM - AT TOP ===== */}
-    {editJob && (<div style={{ border: '2px solid #0B2C4A', padding: 12, borderRadius: 8, marginTop: 10 }}><h4>✏️ Edit Job - {editJob.title}</h4><input placeholder="Job Title" value={editJob.title} onChange={e => setEditJob({ ...editJob, title: e.target.value })} /><input placeholder="Location" value={editJob.location} onChange={e => setEditJob({ ...editJob, location: e.target.value })} /><input placeholder="Salary" value={editJob.salary} onChange={e => setEditJob({ ...editJob, salary: e.target.value })} /><textarea placeholder="Description" value={editJob.desc || editJob.description || ''} onChange={e => setEditJob({ ...editJob, desc: e.target.value, description: e.target.value })} rows={3} style={{ width: '100%' }} /><button className="btn-navy" onClick={saveEditedJob}>Save Job</button> <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => setEditJob(null)}>Close</button></div>)}
+    {pendingDelete && (<div className="section" style={{ border: '3px solid #DC3545', background: '#FFF5F5' }}><h2 style={{ color: '#DC3545' }}>⚠️ DELETE {pendingDelete.type === 'employer' ? 'EMPLOYER' : 'CANDIDATE'} - Are You Sure?</h2><p><b>{pendingDelete.item.name}</b> - {pendingDelete.item.email}</p><p style={{ color: '#DC3545', fontWeight: 700 }}>This deletes TOTALLY. Cannot undo. One email = One account - they can register again with same email after deletion.</p><button className="btn-navy" style={{ background: '#DC3545' }} onClick={confirmDelete}>YES - Delete Totally</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={cancelDelete}>Cancel - Keep Them</button></div>)}
 
-    {/* ===== TAB: EMPLOYERS - TABLE ONLY ===== */}
-    {adminTab === 'employers' && (<><h3>🏢 Employers - {(employers || []).length}</h3>
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Paid</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>ID</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
-    {(employers || []).map(e => (
-      <tr key={e.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{e.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{e.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.paid ? 'YES ✅' : 'NO ❌'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{e.idType || 'None'} - {e.idNumber ? '****' + String(e.idNumber).slice(-4) : 'No ID'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => setEditEmp({ ...e })}>Edit →</button> <button className="btn-gold" onClick={() => approveEmployer(e.id)}>✅ Approve</button> {isSuperAdmin && <button className="btn-outline" onClick={() => askDeleteEmployer(e)}>Delete</button>}</td></tr>
-    ))}
-    </tbody></table></>)}
-
-    {/* ===== TAB: CANDIDATES - TABLE ONLY ===== */}
-    {adminTab === 'candidates' && (<><h3>👥 Candidates - {(candidates || []).length}</h3>
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Paid</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Access Until</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
-    {(candidates || []).map(c => (
-      <tr key={c.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{c.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidatePaid ? 'YES ✅' : 'NO ❌'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidateAccessUntil || '-'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{c.candidateAwaitVerification ? '⏳ AWAIT VERIFICATION' : ''} {c.disabled ? '🚫 DISABLED' : ''}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-navy" onClick={() => setEditCand({ ...c })}>Edit →</button> <button className="btn-outline" onClick={() => toggleDisableCandidate(c)}>{c.disabled ? 'Enable' : 'Disable'}</button> {isSuperAdmin && <button className="btn-outline" onClick={() => askDeleteCandidate(c)}>Delete</button>}</td></tr>
-    ))}
-    </tbody></table></>)}
-
-    {/* ===== TAB: JOBS - TABLE ONLY ===== */}
-    {adminTab === 'jobs' && (<><h3>💼 Jobs - {(jobs || []).length}</h3>
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Title</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Company</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Location</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Salary</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
-    {(jobs || []).map(j => (
-      <tr key={j.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{j.title}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.company}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.location}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.salary}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => setEditJob({ ...j })}>Edit Job</button> <button className="btn-outline" onClick={() => deleteJob(j.id)}>Delete Job</button></td></tr>
-    ))}
-    </tbody></table></>)}
-
-    {/* ===== TAB: APPLICATIONS - TABLE ONLY ===== */}
-    {adminTab === 'applications' && (<><h3>📩 Applications - {(applicationsDB || []).length}</h3>
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Candidate</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Job</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Company</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Date</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Action</th></tr></thead><tbody>
-    {(applicationsDB || []).map(a => (
-      <tr key={a.id}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.candidateName}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.jobTitle}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.company}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.status}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.date}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => deleteApplication(a.id)}>Delete</button></td></tr>
-    ))}
-    </tbody></table></>)}
-
-    {/* ===== TAB: ADD / ADMINS ===== */}
-    {adminTab === 'add' && (<div><h3>➕ Add Employer (FREE LISTING)</h3>
-    <input placeholder="Company Name *" value={newEmpName} onChange={e => setNewEmpName(e.target.value)} />
-    <input placeholder="Company Email *" value={newEmpEmail} onChange={e => setNewEmpEmail(e.target.value)} />
-    <input placeholder="Password *" value={newEmpPass} onChange={e => setNewEmpPass(e.target.value)} />
-    <input placeholder="Phone" value={newEmpPhone} onChange={e => setNewEmpPhone(e.target.value)} />
-    <button className="btn-navy" onClick={createEmployerByAdmin}>Add Employer - FREE LISTING →</button>
-    {isSuperAdmin && (<><h3 style={{ marginTop: 20 }}>👑 Create Admin (Super Admin Only)</h3>
-    <input placeholder="Admin Name *" value={newAdminName} onChange={e => setNewAdminName(e.target.value)} />
-    <input placeholder="Admin Email *" value={newAdminEmail} onChange={e => setNewAdminEmail(e.target.value)} />
-    <input placeholder="Admin Password *" value={newAdminPass} onChange={e => setNewAdminPass(e.target.value)} />
-    <button className="btn-gold" onClick={createAdmin}>Create Admin →</button>
-    <h4 style={{ marginTop: 16 }}>Admins - Manage</h4>
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Name</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Email</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Status</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Actions</th></tr></thead><tbody>
-    {(usersDB || []).filter(u => u.role === 'admin').map(a => (
-      <tr key={a.email}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{a.name}</b></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.email}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{a.suspended || a.disabled ? '🚫 SUSPENDED' : '✅ Active'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><button className="btn-outline" onClick={() => toggleSuspendAdmin(a)}>{a.suspended || a.disabled ? 'Unsuspend' : 'Suspend'}</button> <button className="btn-outline" onClick={() => deleteAdmin(a)}>Delete</button></td></tr>
-    ))}
-    </tbody></table>
-    </>)}
-    </div>)}
-
-    {/* ===== TAB: ACTIVITY ===== */}
-    {adminTab === 'activity' && (<div><h3>📊 Activity Log - Recent</h3>
-    {(activities || []).slice(-20).reverse().map((a, i) => (<p key={i} style={{ fontSize: 13, borderBottom: '1px solid #EEE', padding: '4px 0' }}>{a.date || ''} - {a.text || a.message || JSON.stringify(a)}</p>))}
-    <button className="btn-outline" onClick={clearExpiredTracks}>Clear Expired Tracks (14+ Days)</button>
-    {isSuperAdmin && <button className="btn-navy" style={{ marginLeft: 8 }} onClick={backupLoginLogs}>📥 Backup Login Archive</button>}
-    </div>)}
-    </div>)}
-
-    {/* ===== DELETE CONFIRM MODAL ===== */}
-    {pendingDelete && (<div className="section" style={{ border: '3px solid #DC3545', background: '#FFF5F5' }}><h2 style={{ color: '#DC3545' }}>⚠️ DELETE {pendingDelete.type === 'employer' ? 'EMPLOYER' : 'CANDIDATE'} - Are You Sure?</h2>
-    <p><b>{pendingDelete.item.name}</b> - {pendingDelete.item.email}</p>
-    <p style={{ color: '#DC3545', fontWeight: 700 }}>This deletes TOTALLY. Cannot undo. One email = One account - they can register again with same email after deletion.</p>
-    <button className="btn-navy" style={{ background: '#DC3545' }} onClick={confirmDelete}>YES - Delete Totally</button>
-    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => cancelDelete}>Cancel - Keep Them</button>
-    </div>)}
-
-    {/* ===== PAYMENT MODAL ===== */}
-    {showPayment && (<div className="section" style={{ border: '3px solid #D4AF37' }}><h2>💳 Pay - {paymentFor}</h2>
-    <p>{paymentFor && paymentFor.includes('Candidate') ? 'Candidate - ₦5,000 ONCE for 3 Months UNLIMITED applications + Reminder 1 week before expiry.' : 'Employer - ₦10,000 for 3 Months - Post Jobs / Invite / Reject. Listing is FREE, Hiring is Paid.'}</p>
-    <p style={{ fontSize: 13, color: '#DC3545', fontWeight: 700 }}>Note: All funds received are non-refundable.</p>
-    <p style={{ fontSize: 13, color: '#6B7280' }}>Paying as: <b>{user?.email || reg.email || ''}</b> | Paystack opens in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify". Do NOT pay again if you already paid - check your email / AWAIT VERIFICATION status.</p>
-    <button className="btn-gold" onClick={payWithPaystack} disabled={paying}>{paying ? 'Opening Paystack... Please Wait...' : 'Pay With Paystack - New Tab →'}</button>
-    <button className="btn-navy" style={{ marginLeft: 8 }} onClick={() => checkPaystackReturn(false)}>I Have Paid - Verify →</button>
-    <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => { setShowPayment(false); setPaying(false); }}>Close</button>
-    </div>)}
+    {showPayment && (<div className="section" style={{ border: '3px solid #D4AF37' }}><h2>💳 Pay - {paymentFor}</h2><p>{paymentFor && paymentFor.includes('Candidate') ? 'Candidate - ₦5,000 ONCE for 3 Months UNLIMITED applications + Reminder 1 week before expiry.' : 'Employer - ₦10,000 for 3 Months - Post Jobs / Invite / Reject. Listing is FREE, Hiring is Paid.'}</p><p style={{ fontSize: 13, color: '#DC3545', fontWeight: 700 }}>Note: All funds received are non-refundable.</p><p style={{ fontSize: 13, color: '#6B7280' }}>Paying as: <b>{user?.email || reg.email || ''}</b> | Paystack opens in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify". Do NOT pay again if you already paid - check your email / AWAIT VERIFICATION status.</p><button className="btn-gold" onClick={payWithPaystack} disabled={paying}>{paying ? 'Opening Paystack... Please Wait...' : 'Pay With Paystack - New Tab →'}</button><button className="btn-navy" style={{ marginLeft: 8 }} onClick={() => checkPaystackReturn(false)}>I Have Paid - Verify →</button><button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => { setShowPayment(false); setPaying(false); }}>Close</button></div>)}
 
   </>)}
 </>} />
-
 </Routes>
-
-{/* ===== DASHBOARD END ===== */}
-
-{/* CORRECTED: Deleted duplicate /apply/:id route - Part 5 already has /apply/:jobId -> ApplyPage. Duplicate used coverLetter / setCoverLetter which do NOT exist in App scope. That was the Render "coverLetter is not defined" error. */}
-
-{/* CORRECTED: Deleted duplicate /reset-super-password route - Part 5 already has it with SuperAdminResetForm (hashed). Duplicate used plain password + window._superCode. */}
-
-{/* ===== FOOTER - Inside App, Before Closing ===== */}
-<footer style={{ textAlign: 'center', padding: 20, fontSize: 13, color: '#6B7280' }}>
-  <b>JobSkillsNigeria.com</b> - {SLOGAN}<br />
-  {CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}<br />
-  Note: All funds received are non-refundable.
-</footer>
-
-{/* CORRECTED: Deleted errorMsg popup - errorMsg / setErrorMsg do NOT exist. App uses pageError / showError + ErrorPage in Part 5. That was the Render "errorMsg is not defined" error. */}
-{/* ===== SUCCESS POPUP - Inside App, Before Closing ===== */}
+<footer style={{ textAlign: 'center', padding: 20, fontSize: 13, color: '#6B7280' }}><b>JobSkillsNigeria.com</b> - {SLOGAN}<br />{CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}<br />Note: All funds received are non-refundable.</footer>
 {successMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>✅ Success</h3><p>{successMsg}</p><button className="btn-navy" onClick={() => setSuccessMsg('')}>OK</button></div></div>)}
-
 </>)}
 </Router>
 );
 }
-
 export default App;
-{/* ===== END PART 6 - CORRECTED - END OF REACT FILE ===== */}
+{/* ===== END PART 6 - CORRECTED ===== */}
