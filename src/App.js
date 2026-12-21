@@ -10,7 +10,7 @@ import { jobs as initialJobsRaw } from './data/jobs';
 import './App.css';
 
 const loadDB = (key, fallback) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } };
-const saveDB = (key, val) => localStorage.setItem(key, JSON.stringify(val)); };
+const saveDB = (key, val) => localStorage.setItem(key, JSON.stringify(val));
 
 // JobSkillsNigeria.com - BRAND COLORS - Navy #0A1F44 | Gold #D4AF37 | Green #0E7A3E
 const BRAND = 'JobSkillsNigeria.com';
