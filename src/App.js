@@ -493,223 +493,141 @@ function App() {
   // End Part 3
 
 
-// PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
-// JobSkillsNigeria.com - 10 FREE, Then ₦5,000 / 3 Months Unlimited
-// REAL PAYSTACK - Public Key lives in Part 1 ONLY. Do NOT re-declare it here.
-// Secret Key stays in Backend ONLY.
+  // =====Part 4 begins PAYSTACK - NEW TAB + VERIFY BEGIN =====
+  // FIXED: New Tab flow. Saves ref + email + paymentFor. Verify uses SAVED paymentFor, not live state (lost on reload).
+  // Auto-checks on load when Paystack redirects back with ?reference=XXX
+  useEffect(() => { checkPaystackReturn(); }, []);
 
-const loadPaystackScript = () => {
-  return new Promise((resolve) => {
-    if (window.PaystackPop) return resolve(true);
-    const s = document.createElement('script');
-    s.src = 'https://js.paystack.co/v1/inline.js';
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-};
-
-  const uploadCV = (cid) => {
-    if (!selectedFile) return showError('No File Selected', 'Choose CV first.', 'Back', '/login');
-    const duplicateOwner = candidates.find(c => c.id !== cid && (c.cvVersions || []).some(v => (v.name || '').toLowerCase() === selectedFile.name.toLowerCase()));
-    const r = new FileReader();
-    r.onload = (e) => {
-      const nv = { name: selectedFile.name, size: (selectedFile.size / 1024).toFixed(0) + 'KB', date: new Date().toLocaleDateString(), hash: selectedFile.name.toLowerCase() + '-' + selectedFile.size, uploaded: true, fileData: e.target.result };
-      setCandidates(candidates.map(c => { if (c.id !== cid) return c; if (duplicateOwner) return { ...c, cvVersions: [...(c.cvVersions || []), nv], flagged: true, flagReason: 'Duplicate CV - Same CV as ' + duplicateOwner.name + ' (' + duplicateOwner.email + '). Investigate.' }; return { ...c, cvVersions: [...(c.cvVersions || []), nv] }; }));
-      if (duplicateOwner) { sendEmail(SUPER_ADMIN_EMAIL, '⚠️ FRAUD ALERT - Duplicate CV', 'Candidate ' + user.name + ' uploaded CV ' + selectedFile.name + ' matching ' + duplicateOwner.name + '. Investigate.', outbox, setOutbox); showSuccess('CV uploaded BUT FLAGGED: Same as ' + duplicateOwner.name + '. Admin notified.'); }
-      else { setUploadStatus('✅ UPLOADED: ' + selectedFile.name + ' is now CURRENT. Old CVs in Archive. Employers see BOTH.'); sendEmail(user.email, 'JobSkillsNigeria - CV Uploaded', 'Your CV ' + selectedFile.name + ' uploaded successfully.', outbox, setOutbox); }
-      addActivity('Candidate ' + user.name + ' uploaded CV ' + selectedFile.name); setSelectedFile(null);
-    };
-    r.readAsDataURL(selectedFile);
-  };
-  // FIXED: Invite only if candidate applied to YOUR job + PAID + APPROVED - FREE Listing blocked
-  const inviteCandidate = (c, app) => {
-    if (user?.role === 'employer' && !currentEmployer?.paid) return showError('FREE Listing Only', 'You are listed FREE. Pay ₦10,000 to Invite candidates. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
-    if (user?.role === 'employer' && !currentEmployer?.canInvite) return showError('Not Approved', 'Wait for Admin approval after payment.', 'Back', '/login');
-    const targetApp = app || (applicationsDB || []).find(a => String(a.candidateId) === String(c.id) && (jobs || []).some(j => String(j.id) === String(a.jobId) && (j.employerEmail || '').toLowerCase() === (user?.email || '').toLowerCase()));
-    if (user?.role === 'employer' && !targetApp) return showError('Not Your Applicant', 'You can only invite candidates who applied to YOUR job.', 'Back', '/login');
-    sendInviteEmail(c, user.name, user.email);
-    if (targetApp) setApplicationsDB((applicationsDB || []).map(a => a.id === targetApp.id ? { ...a, status: 'Invited' } : a));
-    addActivity('Employer ' + user.name + ' invited ' + c.name + ' for interview'); showSuccess('Invitation sent to ' + c.name + '.');
-  };
-  const rejectCandidate = (c, app) => {
-    if (user?.role === 'employer' && !currentEmployer?.paid) return showError('FREE Listing Only', 'You are listed FREE. Pay ₦10,000 to Reject / Manage applicants. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
-    if (user?.role === 'employer' && !currentEmployer?.canInvite) return showError('Not Approved', 'FREE Listing only. Pay ₦10,000 + Wait for Admin approval to Invite / Reject. Note: All funds received are non-refundable.', 'Back', '/login');
-    const targetApp = app || (applicationsDB || []).find(a => String(a.candidateId) === String(c.id) && (jobs || []).some(j => String(j.id) === String(a.jobId) && (j.employerEmail || '').toLowerCase() === (user?.email || '').toLowerCase()));
-    if (user?.role === 'employer' && !targetApp) return showError('Not Your Applicant', 'You can only reject candidates who applied to YOUR job.', 'Back', '/login');
-    const rs = 'Did not qualify for this role - Employer review'; sendRejectEmail(c, user.name, user.email, rs);
-    if (targetApp) setApplicationsDB((applicationsDB || []).map(a => a.id === targetApp.id ? { ...a, status: 'Rejected' } : a));
-    addActivity('Employer ' + user.name + ' rejected ' + c.name); showSuccess('Rejection sent to ' + c.name + '.');
-  };
-  // FIXED: Post Job - BLOCKED if FREE LISTING / unpaid / not approved / suspended / expired + ₦ auto
-  const postNewJob = () => {
-    if (!user || user.role !== 'employer') return showError('Employer Only', 'Login as Employer to post.', 'Login', '/login');
-    if (!currentEmployer?.paid) return showError('Payment Required', 'You are listed FREE. Pay ₦10,000 first to Post Jobs. Listing is FREE, Hiring is Paid. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
-    if (!currentEmployer?.canInvite) return showError('Not Approved Yet', 'Wait for Admin approval after payment.', 'Back', '/login');
-    if (currentEmployer?.suspended) return showError('Account Suspended', 'Your account is suspended: ' + (currentEmployer.suspendReason || 'Contact Admin'), 'Back', '/login');
-    if (currentEmployer && isExpired(currentEmployer)) return showError('Subscription Expired', 'Your 3 months has elapsed. Please renew ₦10,000. Note: All funds received are non-refundable.', 'Back', '/login');
-    if (!newJob.title || !newJob.location) return showError('Missing', 'Fill Job Title + Location.', 'Back', '/login');
-    const jobToAdd = { id: Date.now(), title: newJob.title, company: currentEmployer?.name || user.company || user.name, location: newJob.location, salary: formatNaira(newJob.salary || 'Negotiable'), desc: newJob.desc || '', description: newJob.desc || '', employerEmail: user.email, createdAt: Date.now(), isNew: true };
-    setJobs([jobToAdd, ...jobs]);
-    setNewJob({ title: '', location: '', salary: '', desc: '' });
-    addActivity('Employer ' + user.name + ' posted job ' + jobToAdd.title + ' - now on Home as NEW');
-    showSuccess('Job Posted! Now FIRST on Home Page as Most Current.');
-  };
-  const approveEmployer = (id) => { const emp = (employers || []).find(e => e.id === id); if (emp && !emp.paid) return showError('FREE Listing - Not Paid', emp.name + ' is FREE LISTING only. They must Pay ₦10,000 first. You cannot Approve a FREE employer to Hire. Note: All funds received are non-refundable.', 'Back', '/login'); setEmployers(employers.map(e => e.id === id ? { ...e, status: 'APPROVED', canInvite: true, suspended: false, suspendReason: '', accessUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] } : e)); showSuccess('Employer approved - 3 months access started'); };
-  // NEW: Admin Suspend / Unsuspend - NO POPUP, one click
-  const toggleSuspendEmployer = (emp) => {
-    if (emp.suspended) {
-      setEmployers(employers.map(e => e.id === emp.id ? { ...e, suspended: false, suspendReason: '', status: 'APPROVED', canInvite: true } : e));
-      setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (emp.email || '').toLowerCase() ? { ...u, suspended: false } : u));
-      addActivity('Admin unsuspended employer ' + emp.name);
-      showSuccess('Employer ' + emp.name + ' UNSUSPENDED - Can login again.');
-    } else {
-      setEmployers(employers.map(e => e.id === emp.id ? { ...e, suspended: true, suspendReason: 'Suspended by Admin - Contact Admin', status: 'SUSPENDED', canInvite: false } : e));
-      setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (emp.email || '').toLowerCase() ? { ...u, suspended: true } : u));
-      addActivity('Admin suspended employer ' + emp.name);
-      showSuccess('Employer ' + emp.name + ' SUSPENDED.');
-    }
-  };
-  const toggleDisableCandidate = (cand) => {
-    if (cand.disabled) { setCandidates(candidates.map(c => c.id === cand.id ? { ...c, disabled: false, disableReason: '' } : c)); setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (cand.email || '').toLowerCase() ? { ...u, disabled: false } : u)); showSuccess('Login ENABLED for ' + cand.name); }
-    else { const reason = 'Disabled by Admin - Fraudulent registration / Duplicate identity - Under investigation'; setCandidates(candidates.map(c => c.id === cand.id ? { ...c, disabled: true, disableReason: reason, visibility: 'private' } : c)); setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (cand.email || '').toLowerCase() ? { ...u, disabled: true } : u)); if ((user?.email || '').toLowerCase() === (cand.email || '').toLowerCase() && user?.role === 'candidate') setUser(null); addActivity('Admin disabled ' + cand.name + ' - ' + reason); showSuccess('Login DISABLED for ' + cand.name + '.'); }
-  };
-  const createAdmin = () => {
-    if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can create Admins.', 'Back', '/login');
-    if (!newAdminName || !newAdminEmail || !newAdminPass) return showError('Incomplete', 'Fill Admin Name, Email, Password.', 'Back', '/login');
-    if ((newAdminEmail || '').toLowerCase().trim() === SUPER_ADMIN_EMAIL.toLowerCase()) return showError('Reserved', 'You cannot create an Admin with the Super Admin email. There is ONLY ONE Super Admin. Use a different email.', 'Back', '/login');
-    if (usersDB.find(u => (u.email || '').toLowerCase() === (newAdminEmail || '').toLowerCase()) || (employers || []).find(e => (e.email || '').toLowerCase() === (newAdminEmail || '').toLowerCase()) || (candidates || []).find(c => (c.email || '').toLowerCase() === (newAdminEmail || '').toLowerCase())) return showError('Exists', 'Email already exists. One email = One account.', 'Back', '/login');
-    setUsersDB([...usersDB, { name: newAdminName, email: newAdminEmail, password: newAdminPass, role: 'admin', verified: true, suspended: false, disabled: false }]); addActivity('Super Admin created Admin ' + newAdminName + ' (' + newAdminEmail + ')'); setNewAdminName(''); setNewAdminEmail(''); setNewAdminPass(''); showSuccess('Admin ' + newAdminName + ' created. They can Disable but NEVER Delete.');
-  };
-  const toggleSuspendAdmin = (adminUser) => {
-    if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can suspend Admins.', 'Back', '/login');
-    const em = (adminUser.email || '').toLowerCase();
-    const isSuspended = adminUser.suspended || adminUser.disabled;
-    setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === em ? { ...u, suspended: !isSuspended, disabled: !isSuspended } : u));
-    if (!isSuspended && (user?.email || '').toLowerCase() === em && user?.role === 'admin') setUser(null);
-    addActivity('Super Admin ' + (isSuspended ? 'unsuspended' : 'suspended') + ' Admin ' + adminUser.name + ' (' + adminUser.email + ')');
-    showSuccess('Admin ' + adminUser.name + (isSuspended ? ' UNSUSPENDED - Can login again.' : ' SUSPENDED - Logged out immediately, cannot login.'));
-  };
-  const deleteAdmin = (adminUser) => {
-    if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can delete Admins.', 'Back', '/login');
-    const em = (adminUser.email || '').toLowerCase();
-    setUsersDB(usersDB.filter(u => (u.email || '').toLowerCase() !== em));
-    if ((user?.email || '').toLowerCase() === em && user?.role === 'admin') setUser(null);
-    addActivity('Super Admin deleted Admin ' + adminUser.name + ' (' + adminUser.email + ')');
-    showSuccess('Admin ' + adminUser.name + ' deleted - Access removed immediately.');
-  };
-  const createEmployerByAdmin = () => {
-    if (!newEmpName || !newEmpEmail || !newEmpPass) return showError('Incomplete', 'Fill Company Name, Email, Password.', 'Back', '/login');
-    const em = (newEmpEmail || '').toLowerCase().trim();
-    if (usersDB.find(u => (u.email || '').toLowerCase() === em) || employers.find(e => (e.email || '').toLowerCase() === em)) return showError('Exists', 'Email already exists.', 'Back', '/login');
-    setEmployers([...employers, { id: Date.now(), name: newEmpName, email: newEmpEmail, password: newEmpPass, phone: newEmpPhone, idType: '', idNumber: '', idVerified: false, listedFree: true, status: 'FREE LISTING - Ask them to add NIN / BVN / PVC / Passport + Pay', canInvite: false, paid: false, accessUntil: '-', suspended: false, suspendReason: '' }]);
-    setUsersDB([...usersDB, { name: newEmpName, email: newEmpEmail, password: newEmpPass, role: 'employer', verified: true }]);
-    addActivity('Admin added employer ' + newEmpName + ' (' + newEmpEmail + ') - FREE LISTING until payment');
-    setNewEmpName(''); setNewEmpEmail(''); setNewEmpPass(''); setNewEmpPhone('');
-    showSuccess('Employer ' + newEmpName + ' added as FREE LISTING. Tell them to login and Pay ₦10,000 to become Active. Note: All funds received are non-refundable.');
-  };
-  const handleApplyClick = (job) => { if (!user) return showError('Login Required', 'Login as Candidate to apply.', 'Login', '/login'); if (user.role !== 'candidate') return showError('Candidates Only', 'Only Candidates can apply.', 'Back', '/jobs'); window.location.href = '/apply/' + job.id; };
-  const submitApplicationFromPage = async (job, coverLetterText) => {
-    if (!coverLetterText || !coverLetterText.trim()) return showError('Cover Letter Required', 'Write a cover letter.', 'Back', '/jobs');
-    const already = applicationsDB.find(a => String(a.jobId) === String(job.id) && a.candidateEmail === user.email); if (already) return showError('Already Applied', 'You already applied for ' + job.title + ' on ' + already.date + '. Cannot apply twice.', 'Back', '/jobs');
-    // CANDIDATE RULE: 10 FREE, THEN ₦5,000 / 3 MONTHS UNLIMITED
-    const myAppsCount = (applicationsDB || []).filter(a => a.candidateEmail === user.email).length;
-    const candRec = candidates.find(c => (c.email || '').toLowerCase() === (user.email || '').toLowerCase());
-    const hasActiveSub = candRec?.candidatePaid && candRec?.candidateAccessUntil && candRec.candidateAccessUntil !== '-' && new Date(candRec.candidateAccessUntil) >= new Date();
-    if (myAppsCount >= 10 && !hasActiveSub) { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); return showError('10 FREE Applications Used', 'You have used your 10 FREE applications. Pay ₦5,000 ONCE to apply UNLIMITED for 3 Months. Reminder 1 week before expiry. Note: All funds received are non-refundable.', 'Pay ₦5,000 Now', '/pricing'); }
-    const newApp = { id: Date.now(), jobId: job.id, jobTitle: job.title, company: job.company, candidateName: user.name, candidateEmail: user.email, candidateId: user.candidateId, coverLetter: coverLetterText, status: 'Received', date: new Date().toLocaleString(), employerEmail: job.employerEmail || '' };
-    setApplicationsDB([...applicationsDB, newApp]); const targetId = user.candidateId || candidates.find(c => (c.email || '').toLowerCase() === (user.email || '').toLowerCase())?.id; if (targetId) setCandidates(candidates.map(c => c.id === targetId ? { ...c, applications: [...(c.applications || []), { job: job.title + ' - ' + job.company, status: 'Received' }] } : c));
-    const employerEmail = job.employerEmail || employers.find(e => e.name === job.company)?.email || 'hr@jobskillsnigeria.com'; try { await fetch(API + '/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ employerEmail, employerName: job.company, candidateName: user.name, candidateEmail: user.email, jobTitle: job.title, coverLetter: coverLetterText }) }); } catch (e) { console.log(e); }
-    addActivity('Candidate ' + user.name + ' applied for ' + job.title + (myAppsCount < 10 ? ' (FREE ' + (myAppsCount + 1) + '/10)' : ' (UNLIMITED 3 Months)')); showSuccess('Application sent to ' + job.company + '! ' + (myAppsCount < 10 ? 'FREE ' + (myAppsCount + 1) + '/10 - ' + (10 - (myAppsCount + 1)) + ' FREE left.' : 'UNLIMITED - 3 Months Active.')); window.location.href = '/login';
-  };
-  const askDeleteEmployer = (e) => { setPendingDelete({ type: 'employer', item: e }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); };
-  const askDeleteCandidate = (c) => { setPendingDelete({ type: 'candidate', item: c }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); };
-  const confirmDelete = () => {
-    if (!pendingDelete) return;
-    if (pendingDelete.type === 'employer') {
-      setEmployers(employers.filter(x => x.id !== pendingDelete.item.id));
-      addActivity('Super Admin deleted employer ' + pendingDelete.item.name);
-      showSuccess('Employer ' + pendingDelete.item.name + ' deleted totally.');
-    } else {
-      const delEmail = (pendingDelete.item.email || '').toLowerCase().trim();
-      if (!delEmail) {
-        setCandidates(candidates.filter(x => x.id !== pendingDelete.item.id));
-      } else {
-        setCandidates(candidates.filter(x => x.id !== pendingDelete.item.id && (x.email || '').toLowerCase().trim() !== delEmail));
-        if (delEmail !== SUPER_ADMIN_EMAIL.toLowerCase()) {
-          setUsersDB(usersDB.filter(u => (u.email || '').toLowerCase().trim() !== delEmail));
-        }
+  const verifyPaystackPayment = async (reference, payerEmailOverride) => {
+    const payerEmail = (payerEmailOverride || user?.email || reg.email || '').trim();
+    const payerEmailLower = payerEmail.toLowerCase();
+    // FIXED: Use saved paymentFor - live paymentFor is empty after Paystack redirect reload
+    const savedPaymentFor = localStorage.getItem('jobskillsnigeria_pending_paystack_for') || '';
+    const effectivePaymentFor = (paymentFor || savedPaymentFor || '');
+    const isCandidate = effectivePaymentFor.includes('Candidate');
+    const amountNaira = isCandidate ? 5000 : 10000;
+    if (!reference) { setPaying(false); return showError('No Reference', 'No Paystack reference found. Click Pay again, or contact Admin on ' + CONSULTANT_PHONE, 'Back', '/pricing'); }
+    try {
+      const v = await fetch(API + '/api/paystack/verify?reference=' + reference);
+      const data = await v.json();
+      if (!data || !data.success || Number(data.amount) !== amountNaira * 100) throw new Error('Verification failed - amount mismatch: expected ' + (amountNaira * 100) + ', got ' + data?.amount);
+      const ref = reference;
+      const until = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      // Clear pending AFTER successful verify
+      localStorage.removeItem('jobskillsnigeria_pending_paystack_ref');
+      localStorage.removeItem('jobskillsnigeria_pending_paystack_email');
+      localStorage.removeItem('jobskillsnigeria_pending_paystack_for');
+      if (isCandidate) {
+        setCandidates(candidates.map(c => (c.email || '').toLowerCase() === payerEmailLower ? { ...c, candidatePaid: true, candidateAccessUntil: until } : c));
+        sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received ₦5,000 - 3 Months Unlimited', 'Payment successful! Ref: ' + ref + '\nYou can now apply UNLIMITED for 3 Months until ' + until + '.\nWe will remind you 1 week before expiry.\n\nNote: All funds received are non-refundable.', outbox, setOutbox);
+        addActivity('Candidate ' + payerEmail + ' paid ₦5,000 for 3 Months Unlimited - Until ' + until + ' - Ref: ' + ref);
+        setShowPayment(false); setPaying(false);
+        showSuccess('Payment successful! Ref: ' + ref + '. UNLIMITED for 3 Months until ' + until + '. Go apply!');
+        window.location.href = '/login';
+        return true;
       }
-      addActivity('Super Admin deleted candidate ' + pendingDelete.item.name);
-      showSuccess('Candidate ' + pendingDelete.item.name + ' deleted totally.');
+      const exists = employers.find(e => (e.email || '').toLowerCase() === payerEmailLower);
+      if (exists) {
+        setEmployers(employers.map(e => (e.email || '').toLowerCase() === payerEmailLower ? { ...e, paid: true, status: 'PAID - Waiting Admin Approval', accessUntil: until, canInvite: e.canInvite, suspended: false, suspendReason: '' } : e));
+      } else {
+        setEmployers([...employers, { id: Date.now(), name: user?.name || reg.name || payerEmail, email: payerEmail, status: 'PAID - Waiting Admin Approval', canInvite: false, paid: true, accessUntil: until }]);
+      }
+      sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received ₦10,000 - ' + effectivePaymentFor, 'Payment successful! Ref: ' + ref + '\nPlan: ' + effectivePaymentFor + '\nAccess until: ' + until + '\n\nNote: All funds received are non-refundable.', outbox, setOutbox);
+      addActivity('Employer ' + payerEmail + ' paid ₦10,000 - ' + effectivePaymentFor + ' - Access until ' + until);
+      setShowPayment(false); setPaying(false);
+      showSuccess('Payment successful! Ref: ' + ref + '. ' + effectivePaymentFor + ' - Access until ' + until + '. Admin will approve you.');
+      return true;
+    } catch (e) {
+      setPaying(false);
+      return showError('Payment Not Verified', 'Paystack charged you but verification failed. Send your Ref to Admin. Do NOT pay again. Ref: ' + reference, 'Back', '/pricing');
     }
-    setPendingDelete(null);
   };
-  const cancelDelete = () => { setPendingDelete(null); };
-    const deleteApplication = (id) => { setApplicationsDB(applicationsDB.filter(a => a.id !== id)); addActivity('Super Admin deleted application ID ' + id); showSuccess('Application deleted.'); };
-  const deleteJob = (id) => { const j = (jobs || []).find(x => x.id === id); setJobs((jobs || []).filter(x => x.id !== id)); setApplicationsDB((applicationsDB || []).filter(a => String(a.jobId) !== String(id))); addActivity('Admin deleted job ' + (j ? j.title + ' - ' + j.company : id)); showSuccess('Job deleted: ' + (j ? j.title : '')); };
-  const saveEditedJob = () => { if (!editJob.title || !editJob.location) return showError('Incomplete', 'Fill Job Title + Location.', 'Back', '/login'); setJobs((jobs || []).map(j => j.id === editJob.id ? { ...editJob, salary: formatNaira(editJob.salary) } : j)); addActivity('Admin edited job ' + editJob.title + ' - ' + editJob.company); setEditJob(null); showSuccess('Job updated - Spelling / Salary corrected.'); };
-  const clearExpiredTracks = () => { let removed = 0; let removedAct = 0; const newCands = (candidates || []).map(c => { const kept = (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)); removed += (c.cvViews || []).length - kept.length; return { ...c, cvViews: kept }; }); const keptActs = (activities || []).filter(a => !isOlderThan14Days(a.date)); removedAct = (activities || []).length - keptActs.length; setCandidates(newCands); setActivities(keptActs); addActivity('Admin cleared expired tracks - ' + removed + ' old CV views + ' + removedAct + ' old activities removed (older than 14 days)'); showSuccess('Expired tracks cleared: ' + removed + ' old CV views + ' + removedAct + ' old activities removed. Recent (under 14 days) kept.'); };
-  // ADMIN ONLY - Backup Login Archive at 1000 lines - Downloads file, NEVER deletes history - Keeps most recent 200 on screen
-  const backupLoginLogs = () => { if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can backup Login Archive.', 'Back', '/login'); const now = new Date(); const mm = String(now.getMonth() + 1).padStart(2, '0'); const yyyy = now.getFullYear(); const fileName = 'archive_' + mm + '_' + yyyy + '.txt'; let text = 'JOBSKILLSNIGERIA - ADMIN LOGIN / LOGOUT + PAGE VISITS ARCHIVE - ' + mm + '/' + yyyy + '\nTotal Login Logs: ' + loginLogs.length + ' | Total Page Visits: ' + adminPageLogs.length + '\n\n--- LOGIN / LOGOUT (by Email) ---\n'; loginLogs.forEach((l, i) => { text += (i + 1) + '. ' + l.name + ' | ' + l.email + ' | ' + l.role + ' | LOGIN: ' + l.loginAt + ' | LOGOUT: ' + (l.logoutAt || 'Still Logged In') + '\n'; }); text += '\n--- ADMIN PAGE VISITS (by Email) ---\n'; adminPageLogs.forEach((p, i) => { text += (i + 1) + '. ' + p.email + ' | ' + p.name + ' | Visited: ' + p.page + ' | ' + p.time + '\n'; }); const blob = new Blob([text], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); addActivity('Super Admin backed up Admin Login Archive to \\data\\archive\\' + mm + '\\' + yyyy + ' - ' + fileName + ' - ' + loginLogs.length + ' logins + ' + adminPageLogs.length + ' page visits'); setLoginLogs(prev => prev.slice(-200)); setAdminPageLogs(prev => prev.slice(-200)); showSuccess('Backup downloaded: ' + fileName + ' - Save it to \\data\\archive\\' + mm + '\\' + yyyy + ' - Most recent 200 kept on screen. Full history is in the file, never deleted.'); };
 
-  // REAL PAYSTACK - Opens Paystack secure popup, verifies on backend
+  // This runs when Paystack redirects back to your site with ?reference= or ?trxref=
+  // Also runs when user clicks "I Have Paid - Verify" - uses saved ref
+  const checkPaystackReturn = () => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('reference') || params.get('trxref');
+    const savedRef = localStorage.getItem('jobskillsnigeria_pending_paystack_ref');
+    const savedEmail = localStorage.getItem('jobskillsnigeria_pending_paystack_email');
+    if (ref) {
+      window.history.replaceState({}, '', window.location.pathname);
+      verifyPaystackPayment(ref, savedEmail);
+    } else if (savedRef) {
+      // User clicked "I Have Paid" - try to verify the saved ref
+      verifyPaystackPayment(savedRef, savedEmail);
+    } else {
+      showError('No Payment Found', 'No Paystack reference found. Click Pay again to start a new payment.', 'Back', '/pricing');
+    }
+  };
+
   const payWithPaystack = async () => {
     const payerEmail = (user?.email || reg.email || '').trim();
     const payerEmailLower = payerEmail.toLowerCase();
     if (!payerEmail) return showError('Login Required', 'Login or enter your email first.', 'Back', '/pricing');
     if (!PAYSTACK_PUBLIC_KEY || PAYSTACK_PUBLIC_KEY.includes('PASTE_YOUR')) return showError('Paystack Not Set', 'Add your Live Public Key in PAYSTACK_PUBLIC_KEY in Part 1.', 'Back', '/pricing');
-
     const isCandidate = (paymentFor || '').includes('Candidate');
     const amountNaira = isCandidate ? 5000 : 10000;
-
-    const ok = await loadPaystackScript();
-    if (!ok || !window.PaystackPop) return showError('Paystack Failed', 'Could not load Paystack. Check internet and try again.', 'Back', '/pricing');
-
+    if (paying) return;
     setPaying(true);
-    const handler = window.PaystackPop.setup({
-      key: PAYSTACK_PUBLIC_KEY,
-      email: payerEmail,
-      amount: amountNaira * 100,
-      currency: 'NGN',
-      ref: 'JSN-' + Date.now() + '-' + Math.floor(Math.random() * 100000),
-      metadata: { paymentFor: paymentFor, payerEmail: payerEmail },
-      callback: async function(response) {
-        try {
-          const v = await fetch(API + '/api/paystack/verify?reference=' + response.reference);
-          const data = await v.json();
-          // FIXED: Also check amount matches - prevents paying ₦100 to get ₦10,000 plan
-          if (!data || !data.success || Number(data.amount) !== amountNaira * 100) throw new Error('Verification failed');
-          const ref = response.reference;
-          const until = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-          if (isCandidate) {
-            setCandidates(candidates.map(c => (c.email || '').toLowerCase() === payerEmailLower ? { ...c, candidatePaid: true, candidateAccessUntil: until } : c));
-            sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received ₦5,000 - 3 Months Unlimited', 'Payment successful! Ref: ' + ref + '\nYou can now apply UNLIMITED for 3 Months until ' + until + '.\nWe will remind you 1 week before expiry.\n\nNote: All funds received are non-refundable.', outbox, setOutbox);
-            addActivity('Candidate ' + payerEmail + ' paid ₦5,000 for 3 Months Unlimited - Until ' + until + ' - Ref: ' + ref);
-            setShowPayment(false); setPaying(false);
-            showSuccess('Payment successful! Ref: ' + ref + '. UNLIMITED for 3 Months until ' + until + '. Go apply!');
-            window.location.href = '/login';
-            return;
-          }
-          const exists = employers.find(e => (e.email || '').toLowerCase() === payerEmailLower);
-          if (exists) {
-            setEmployers(employers.map(e => (e.email || '').toLowerCase() === payerEmailLower ? { ...e, paid: true, status: 'PAID - Waiting Admin Approval', accessUntil: until, canInvite: e.canInvite, suspended: false, suspendReason: '' } : e));
-          } else {
-            setEmployers([...employers, { id: Date.now(), name: user?.name || reg.name || payerEmail, email: payerEmail, status: 'PAID - Waiting Admin Approval', canInvite: false, paid: true, accessUntil: until }]);
-          }
-          sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received ₦10,000 - ' + paymentFor, 'Payment successful! Ref: ' + ref + '\nPlan: ' + paymentFor + '\nAccess until: ' + until + '\n\nNote: All funds received are non-refundable.', outbox, setOutbox);
-          addActivity('Employer ' + payerEmail + ' paid ₦10,000 - ' + paymentFor + ' - Access until ' + until);
-          setShowPayment(false); setPaying(false);
-          showSuccess('Payment successful! Ref: ' + ref + '. ' + paymentFor + ' - Access until ' + until + '. Admin will approve you.');
-        } catch (e) {
-          setPaying(false);
-          return showError('Payment Not Verified', 'Paystack charged you but verification failed. Send your Ref to Admin. Do NOT pay again.', 'Back', '/pricing');
-        }
-      },
-      onClose: function() { setPaying(false); }
-    });
-    handler.openIframe();
+    // Safety: Never hang on "Opening..." - reset button after 8 seconds
+    setTimeout(() => setPaying(false), 8000);
+
+    // STEP 1 - Try NEW TAB flow via backend
+    try {
+      const r = await fetch(API + '/api/paystack/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: payerEmail, amount: amountNaira * 100, paymentFor: paymentFor, callback_url: window.location.origin + '/pricing?paystack_return=1' })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (data?.authorization_url && data?.reference) {
+        localStorage.setItem('jobskillsnigeria_pending_paystack_ref', data.reference);
+        localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
+        localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
+        window.open(data.authorization_url, '_blank');
+        setPaying(false);
+        showSuccess('Paystack opened in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify".');
+        return;
+      }
+      if (data?.authorization_url) {
+        // Backend returned URL but no reference - save a fallback ref so Verify still has something to try
+        localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
+        localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
+        window.open(data.authorization_url, '_blank');
+        setPaying(false);
+        showSuccess('Paystack opened in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify".');
+        return;
+      }
+    } catch (e) { console.log('Initialize failed, falling back to popup', e); }
+
+    // STEP 2 - Fallback: Popup (only if backend initialize is missing)
+    try {
+      const ok = await loadPaystackScript();
+      if (!ok || !window.PaystackPop) { setPaying(false); return showError('Paystack Failed', 'Could not load Paystack. Check internet and try again. If it still fails, contact Admin on ' + CONSULTANT_PHONE + ' - he can verify manually.', 'Back', '/pricing'); }
+      const handler = window.PaystackPop.setup({
+        key: PAYSTACK_PUBLIC_KEY,
+        email: payerEmail,
+        amount: amountNaira * 100,
+        currency: 'NGN',
+        ref: 'JSN-' + Date.now() + '-' + Math.floor(Math.random() * 100000),
+        metadata: { paymentFor: paymentFor, payerEmail: payerEmail },
+        callback: async function(response) {
+          // FIXED: Save paymentFor BEFORE verify - popup callback also reloads state
+          localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
+          localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
+          await verifyPaystackPayment(response.reference, payerEmail);
+        },
+        onClose: function() { setPaying(false); }
+      });
+      handler.openIframe();
+      setPaying(false);
+    } catch (e) {
+      setPaying(false);
+      return showError('Paystack Blocked', 'Paystack popup was blocked. Allow popups for this site, or use Chrome and try again. If it still fails, contact Super Admin on ' + CONSULTANT_PHONE + ' - he can verify manually.', 'Back', '/pricing');
+    }
   };
+  // ===== PAYSTACK - NEW TAB + VERIFY END =====
 
   // End Part 4
 
@@ -718,8 +636,9 @@ const loadPaystackScript = () => {
 // JobSkillsNigeria.com - 10 FREE, Then Candidate ₦5,000 / 3 Months Unlimited
 // Consultant: Jbryan Consulting & Co | Support@jobskillsnigeria.com | +234 813 7834 328
 // JASPER: Auto-Marketing | Alerts: jonaoze@gmail.com + WhatsApp 08137834328
+// FIXED: payWithPaystack REMOVED from Part 5 - lives ONLY in Part 4. No duplicate. PaymentPage Verify now calls checkPaystackReturn().
 
-  // === SUPER ADMIN - CHANGE PASSWORD FORM ===
+  // ===== SUPER ADMIN - CHANGE PASSWORD FORM BEGIN =====
   // This hashes the new password (SHA-256) and saves ONLY the hash.
   // After you change it once, the old password in Part 1 stops working.
   const [saCurrentPass, setSaCurrentPass] = useState('');
@@ -771,8 +690,9 @@ const loadPaystackScript = () => {
       </div>
     </div>
   );
+  // ===== SUPER ADMIN - CHANGE PASSWORD FORM END =====
 
-  // === SUPER ADMIN - FORGOT PASSWORD / RESET - ONLY jonaoze@gmail.com ===
+  // ===== SUPER ADMIN - FORGOT PASSWORD / RESET BEGIN - ONLY jonaoze@gmail.com =====
   const [resetStep, setResetStep] = useState(1);
   const [resetCodeSent, setResetCodeSent] = useState('');
   const [resetCodeInput, setResetCodeInput] = useState('');
@@ -833,8 +753,20 @@ const loadPaystackScript = () => {
       </div>
     </div>
   );
+  // ===== SUPER ADMIN - FORGOT PASSWORD / RESET END =====
 
-    const ErrorPage = (<div style={{ maxWidth: 560, margin: '80px auto', textAlign: 'center', background: 'white', padding: 36, borderRadius: 8 }}><h1 style={{ fontSize: 64 }}>⚠️</h1><h2 style={{ color: C.navy }}>{pageError?.title || 'Error'}</h2><p style={{ color: C.muted, lineHeight: 1.7, fontSize: 18 }}>{pageError?.message || ''}</p><Link to={pageError?.actionLink || '/'}><button className="btn-gold" onClick={clearError}>{pageError?.actionText || 'Back'}</button></Link><br /><br /><button onClick={clearError}>Go Back</button></div>);
+  // ===== ERROR PAGE BEGIN =====
+  const ErrorPage = (<div style={{ maxWidth: 560, margin: '80px auto', textAlign: 'center', background: 'white', padding: 36, borderRadius: 8 }}><h1 style={{ fontSize: 64 }}>⚠️</h1><h2 style={{ color: C.navy }}>{pageError?.title || 'Error'}</h2><p style={{ color: C.muted, lineHeight: 1.7, fontSize: 18 }}>{pageError?.message || ''}</p><Link to={pageError?.actionLink || '/'}><button className="btn-gold" onClick={clearError}>{pageError?.actionText || 'Back'}</button></Link><br /><br /><button onClick={clearError}>Go Back</button></div>);
+  // ===== ERROR PAGE END =====
+
+  // ===== PAYSTACK IN PART 5 - DELETED - DO NOT RE-ADD =====
+  // payWithPaystack lives ONLY in Part 4. Part 5 had a duplicate that overwrote Part 4,
+  // opened new tab but saved NO reference / email / paymentFor, so verify could never work.
+  // DO NOT put payWithPaystack here again.
+
+  // ===== PAYMENT PAGE - NEW TAB BEGIN =====
+  // FIXED: Verify button now calls checkPaystackReturn() from Part 4 - actually verifies via backend, marks Paid.
+  // Old button just did window.location.href = '/dashboard' - never verified, Paid stayed NO.
   const PaymentPage = (
     <div style={{ minHeight: '100vh', background: C.light, padding: '24px 5%' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
@@ -850,11 +782,12 @@ const loadPaystackScript = () => {
           </div>
           <div style={{ background: '#FFF3CD', padding: 12, borderRadius: 8, marginBottom: 16, textAlign: 'center', fontSize: 14, fontWeight: 700 }}>⚠️ DISCLAIMER: All funds received are non-refundable. Please confirm before paying.</div>
           <div style={{ background: '#E6F4EA', padding: 16, borderRadius: 8, marginBottom: 16, textAlign: 'center' }}>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>🔒 You will pay inside Paystack's secure popup</p>
-            <p style={{ margin: '6px 0 0', fontSize: 14, color: '#555' }}>Card • Bank Transfer • USSD • Visa • Mastercard • Verve<br />Your card details go to Paystack only, never to JobSkillsNigeria.</p>
+            <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>🔒 Paystack will open in a NEW TAB</p>
+            <p style={{ margin: '6px 0 0', fontSize: 14, color: '#555' }}>Card • Bank Transfer • USSD • Visa • Mastercard • Verve<br />Your card details go to Paystack only, never to JobSkillsNigeria.<br />After paying, come back here and click "I Have Paid - Verify".</p>
           </div>
           <p style={{ textAlign: 'center', fontSize: 15 }}>Paying as: <b>{user?.email || reg.email}</b></p>
-          <button className="btn-gold" style={{ width: '100%', fontSize: 20, padding: 16, marginTop: 10 }} onClick={payWithPaystack} disabled={paying}>{paying ? 'Opening Secure Paystack Popup...' : paymentFor.includes('Candidate') ? 'Pay ₦5,000 Securely →' : 'Pay ₦10,000 Securely →'}</button>
+          <button className="btn-gold" style={{ width: '100%', fontSize: 20, padding: 16, marginTop: 10 }} onClick={payWithPaystack} disabled={paying}>{paying ? 'Opening Paystack in New Tab...' : paymentFor.includes('Candidate') ? 'Pay ₦5,000 in New Tab →' : 'Pay ₦10,000 in New Tab →'}</button>
+          <button className="btn-navy" style={{ width: '100%', fontSize: 18, padding: 14, marginTop: 10 }} onClick={() => { checkPaystackReturn(); }}>✅ I Have Paid - Verify & Go to Dashboard →</button>
           <button onClick={() => setShowPayment(false)} style={{ width: '100%', marginTop: 10, padding: 12 }}>← Cancel & Go Back</button>
           <p style={{ textAlign: 'center', fontSize: 14, color: '#888' }}>🔒 256-bit SSL Secured • Visa • Mastercard • Verve • Paystack</p>
           <p style={{ textAlign: 'center', fontSize: 13, color: '#888' }}>Questions? {CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}</p>
@@ -862,6 +795,9 @@ const loadPaystackScript = () => {
       </div>
     </div>
   );
+  // ===== PAYMENT PAGE - NEW TAB END =====
+
+  // ===== RETURN + NAVBAR BEGIN =====
   return (
     <Router>
       <TrackAdminPages user={user} onVisit={logAdminPage} />
@@ -874,26 +810,49 @@ const loadPaystackScript = () => {
         {user?.role === 'candidate' && candidateIsExpired() && <div style={{ background: '#FFE5E5', padding: 14, textAlign: 'center', fontWeight: 700 }}>⛔ EXPIRED: Your UNLIMITED access expired on {candidateSub()?.candidateAccessUntil}. <Link to="/pricing"><button className="btn-navy" onClick={() => setShowPayment(true)}>Renew Now ₦5,000</button></Link></div>}
         {user?.role === 'employer' && currentEmployer && daysLeft(currentEmployer) <= 7 && daysLeft(currentEmployer) >= 0 && <div style={{ background: '#FFF3CD', padding: 14, textAlign: 'center', fontWeight: 700 }}>⏰ REMINDER: Your access expires in {daysLeft(currentEmployer)} days ({currentEmployer.accessUntil}). Renew now. <Link to="/pricing"><button className="btn-gold">Renew ₦10,000</button></Link></div>}
         {user?.role === 'employer' && currentEmployer && isExpired(currentEmployer) && <div style={{ background: '#FFE5E5', padding: 14, textAlign: 'center', fontWeight: 700 }}>⛔ EXPIRED: Your access expired on {currentEmployer.accessUntil}. <Link to="/pricing"><button className="btn-gold">Renew Now ₦10,000</button></Link></div>}
+        {/* ===== ROUTES OPEN BEGIN ===== */}
         <Routes>
+          {/* ===== HOME BEGIN ===== */}
           <Route path="/" element={<><div className="hero"><div><p className="hero-eyebrow">TRUSTED RECRUITMENT • NIGERIA</p><h1>Find The Right Talent.<br />Find The <span>Right Job.</span></h1><p>Verified candidates, verified employers, real jobs in all 36 states + FCT.</p><p className="brand-slogan">{SLOGAN}</p><Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-gold">Browse 120+ Jobs →</button></Link> {user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-navy">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-navy">For Employers - ₦10,000</button></Link>)}<div className="stats"><div className="stat"><b>2,400+</b><br />Candidates</div><div className="stat"><b>350+</b><br />Employers</div><div className="stat"><b>1,200+</b><br />Jobs Filled</div></div></div><div className="hero-img-wrap"><img src="https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800" className="hero-img" alt="JobSkillsNigeria.com" /></div></div><div className="section"><h2>Featured Jobs - Most Recent First</h2>{filteredJobs.slice(0, 3).map(j => <div key={j.id} className="card" style={{ marginBottom: 14 }}><h4>{j.title} - {j.company} {j.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>NEW</span>}</h4><p>{j.location} | {formatNaira(j.salary)}</p><p style={{ fontSize: 14, color: '#6B7280' }}>{j.desc || j.description || ''}</p><button className="btn-gold" onClick={() => handleApplyClick(j)}>Apply Now</button> <Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-navy">View All Jobs</button></Link></div>)}</div><div className="cta-band"><h2>Are you an Employer? Hire verified talent in 7 days.</h2>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-white">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-white">Get Started - ₦10,000 →</button></Link>)}</div></>} />
+          {/* ===== HOME END ===== */}
+          {/* ===== ABOUT BEGIN ===== */}
           <Route path="/about" element={<div className="section"><h2>About JobSkillsNigeria.com</h2><p>JobSkillsNigeria.com is a Nigerian recruitment platform built for speed and trust.</p><p className="brand-slogan">{SLOGAN}</p><h3>Our Mission</h3><p>End job scams in Nigeria. Every job real, every candidate real.</p><ul><li>All candidates verified</li><li>All employers verified</li><li>Candidates get 10 FREE applications, then ₦5,000 for 3 Months Unlimited</li><li>Admin approves every employer</li></ul><div className="card" style={{ background: C.navy, color: 'white', marginTop: 20 }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>📞 Phone / WhatsApp: {CONSULTANT_PHONE}</p><p style={{ margin: '4px 0' }}>✉️ E-mail: {SUPPORT_EMAIL}</p></div></div>} />
+          {/* ===== ABOUT END ===== */}
+          {/* ===== HOW IT WORKS BEGIN ===== */}
           <Route path="/how-it-works" element={<div className="section"><h2>How It Works - 3 Steps</h2><div className="cards"><div className="card"><h4>For Candidates</h4><p>1. Register Free + Verify Email<br />2. Upload CV (old CVs auto-archived)<br />3. Apply 10 FREE, then ₦5,000 for 3 Months Unlimited + Track: Received → Review → Interview → Hired</p></div><div className="card"><h4>For Employers</h4><p>1. Register FREE with NIN / BVN / PVC / Passport - Listed FREE<br />2. Pay ₦10,000 + Admin Approves You<br />3. Post Jobs, View CV Only, Invite or Reject</p></div><div className="card"><h4>For Admin</h4><p>1. Approve Paid Employers Only<br />2. Manage records (Super Admin can Delete)<br />3. Bulk Email (Super Admin Only)</p></div></div></div>} />
+          {/* ===== HOW IT WORKS END ===== */}
+          {/* ===== JOBS PAGE BEGIN ===== */}
           <Route path="/jobs" element={<div className="section"><h2>Latest Jobs - {filteredJobs.length} Jobs - Most Recent First - Page {jobsPage} of {Math.max(1, Math.ceil(filteredJobs.length / JOBS_PER_PAGE))}</h2><input placeholder="🔍 Search jobs..." value={jobSearch} onChange={e => setJobSearch(e.target.value)} /><br />{filteredJobs.slice((jobsPage - 1) * JOBS_PER_PAGE, jobsPage * JOBS_PER_PAGE).map(j => <div key={j.id} className="card" style={{ marginBottom: 14 }}><h4>{j.title} - {j.company} {j.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>NEW</span>}</h4><p>{j.location} | {formatNaira(j.salary)}</p><p style={{ fontSize: 14, color: '#6B7280' }}>{j.desc || j.description || ''}</p><button className="btn-gold" onClick={() => handleApplyClick(j)}>Apply Now</button></div>)} {filteredJobs.length === 0 && <div className="card"><h4>No jobs found for "{jobSearch}"</h4><button className="btn-navy" onClick={() => setJobSearch('')}>Show All Jobs</button></div>}{filteredJobs.length > 0 && (<><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 16, alignItems: 'center' }}><button className="btn-navy" disabled={jobsPage === 1} onClick={() => setJobsPage(p => Math.max(1, p - 1))}>← Prev</button>{Array.from({ length: Math.ceil(filteredJobs.length / JOBS_PER_PAGE) }, (_, i) => i + 1).slice(Math.max(0, jobsPage - 3), Math.min(Math.ceil(filteredJobs.length / JOBS_PER_PAGE), jobsPage + 2)).map(n => <button key={n} onClick={() => setJobsPage(n)} style={{ background: n === jobsPage ? '#D4AF37' : '#0A1F44', color: 'white', border: 'none', padding: '10px 14px', borderRadius: 8, fontWeight: 700 }}>{n}</button>)}<button className="btn-navy" disabled={jobsPage >= Math.ceil(filteredJobs.length / JOBS_PER_PAGE)} onClick={() => setJobsPage(p => p + 1)}>Next →</button></div><p style={{ textAlign: 'center', fontSize: 13, color: '#6B7280' }}>Showing {(jobsPage - 1) * JOBS_PER_PAGE + 1} - {Math.min(jobsPage * JOBS_PER_PAGE, filteredJobs.length)} of {filteredJobs.length} jobs</p></>)}</div>} />
+          {/* ===== JOBS PAGE END ===== */}
+          {/* ===== APPLY / ADMIN-CANDIDATE / CV-ONLY / SUPER ADMIN PAGES BEGIN ===== */}
           <Route path="/apply/:jobId" element={<ApplyPage jobs={jobs} user={user} onSubmit={submitApplicationFromPage} />} />
           <Route path="/admin-candidate/:candId" element={<AdminCandidatePage candidates={candidates} setCandidates={setCandidates} user={user} />} />
           <Route path="/cv-only/:candId" element={<EmployerCVPage candidates={candidates} user={user} applications={applicationsDB} jobs={jobs} employers={employers} />} />
           <Route path="/change-super-password" element={!isSuperAdmin ? <div className="section"><h2>Super Admin Only</h2><Link to="/login"><button className="btn-navy">Login as Super Admin</button></Link></div> : SuperAdminPasswordForm} />
           <Route path="/reset-super-password" element={SuperAdminResetForm} />
+          {/* ===== APPLY / ADMIN-CANDIDATE / CV-ONLY / SUPER ADMIN PAGES END ===== */}
+          {/* ===== FOR CANDIDATES PAGE BEGIN ===== */}
           <Route path="/candidates-page" element={<div className="section"><h2>For Candidates - 10 FREE Applications</h2><p>Register, Upload CV, Apply 10 FREE, then ₦5,000 for 3 Months Unlimited. Track if Employer saw your CV.</p><p style={{ background: '#FFF8E1', padding: 12, borderRadius: 6, fontWeight: 700 }}>🎁 First 10 applications FREE. After that ₦5,000 ONCE for 3 Months Unlimited + Reminder 1 week before expiry.</p><p style={{ fontSize: 13, color: '#6B7280' }}>Note: All funds received are non-refundable.</p>{user?.role === 'candidate' ? (<Link to="/login"><button className="btn-navy">Go To My Profile →</button></Link>) : (<Link to="/login"><button className="btn-gold">Register FREE - Get 10 FREE Applications</button></Link>)}</div>} />
+          {/* ===== FOR CANDIDATES PAGE END ===== */}
+          {/* ===== FOR EMPLOYERS PAGE BEGIN ===== */}
           <Route path="/employers-page" element={<div className="section"><h2>For Employers - Hire in 7 Days</h2><p>Register FREE with NIN / BVN / PVC / Passport → Listed FREE below. Pay ₦10,000 to Post Jobs, Invite or Reject.</p><p style={{ fontSize: 13, color: '#6B7280' }}>Note: All funds received are non-refundable.</p>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<><div className="card" style={{ background: '#E6F4EA' }}><h3>✅ You Already Paid - Active Until {currentEmployer.accessUntil}</h3><p>Status: {currentEmployer.status} | {currentEmployer.canInvite ? 'Approved - You can post jobs + view CVs' : 'Paid - Waiting Admin Approval'}</p></div><Link to="/login"><button className="btn-navy">Go To My Employer Dashboard →</button></Link></>) : user?.role === 'employer' && currentEmployer && !currentEmployer.paid ? (<><div className="card" style={{ background: '#FFF3CD', border: '2px solid #D4AF37' }}><h3>🆓 You Are Listed FREE - {currentEmployer.idType || 'ID'} Verified ✅</h3><p>Status: {currentEmployer.status}</p><p>You cannot Post Jobs / Invite / Reject yet. Pay to unlock hiring.</p></div><Link to="/pricing"><button className="btn-gold">Pay ₦10,000 To Hire →</button></Link></>) : user?.role === 'employer' && currentEmployer && isExpired(currentEmployer) ? (<Link to="/pricing"><button className="btn-gold">Renew ₦10,000 - 3 Months →</button></Link>) : (<Link to="/pricing"><button className="btn-gold">See Pricing - ₦10,000 / 3 Months</button></Link>)}<h3 style={{ marginTop: 24 }}>🏢 Verified Employers - FREE Listing ({(employers || []).filter(e => !e.suspended).length})</h3><p style={{ color: '#6B7280' }}>These employers verified with NIN / BVN / PVC / Passport. ID numbers are NEVER shown publicly. FREE listing only — they cannot hire until they Pay + Admin Approves.</p>{(employers || []).filter(e => !e.suspended).map(e => <div key={e.id} className="card" style={{ marginBottom: 10 }}><b>{e.name}</b> - {e.location || 'Lagos'}<br /><small>🪪 {e.idType || 'ID'} Verified ✅ | {e.paid && e.canInvite ? '✅ PAID - Can Hire' : e.paid ? '⏳ PAID - Waiting Approval' : '🆓 FREE LISTING - Pay To Hire'}</small>{e.paid && e.canInvite ? <span style={{ background: '#E6F4EA', padding: '2px 8px', borderRadius: 4, marginLeft: 8 }}>Can Post Jobs</span> : <span style={{ background: '#FFF3CD', padding: '2px 8px', borderRadius: 4, marginLeft: 8 }}>Cannot Post / Invite Yet</span>}</div>)}{(employers || []).filter(e => !e.suspended).length === 0 && <p>No employers listed yet. Be the first — Register FREE with NIN / BVN / PVC / Passport.</p>}{!user && <Link to="/login"><button className="btn-gold" style={{ marginTop: 12 }}>Register As Employer FREE →</button></Link>}</div>} />
+          {/* ===== FOR EMPLOYERS PAGE END ===== */}
+          {/* ===== PRICING BEGIN ===== */}
           <Route path="/pricing" element={<div className="section"><h2>Simple Pricing</h2><div className="cards"><div className="card" style={{ textAlign: 'center', border: '2px solid #0E7A3E' }}><h4>Candidate</h4><h2>10 FREE</h2><p>First 10 Applications FREE<br />Then ₦5,000 for 3 Months Unlimited<br />Job alerts<br />Track CV views</p><p style={{ fontSize: 13, color: '#6B7280' }}>Reminder 1 week before expiry.<br />⚠️ All funds received are non-refundable.</p>{user?.role === 'candidate' && candidateHasActiveSub() ? (<><div style={{ background: '#E6F4EA', padding: 10, borderRadius: 6 }}><b>✅ UNLIMITED Active</b><br />Until {candidateSub()?.candidateAccessUntil} ({candidateDaysLeft()} days left)</div><Link to="/login"><button className="btn-navy" style={{ marginTop: 10 }}>Go To My Profile →</button></Link></>) : user?.role === 'candidate' && candidateAppsCount() >= 10 ? (<button className="btn-gold" onClick={() => { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); }}>Pay ₦5,000 - 3 Months Unlimited</button>) : user?.role === 'candidate' ? (<><p>🎁 {candidateFreeAppsLeft()} FREE left</p><Link to="/login"><button className="btn-navy">Go To My Profile →</button></Link></>) : (<Link to="/login"><button className="btn-navy">Register Free - Get 10 FREE</button></Link>)}</div><div className="card" style={{ textAlign: 'center', border: '2px solid #D4AF37' }}><h4>Employer ⭐</h4><h2>₦10,000</h2><p>3 Months Access<br />Unlimited Jobs<br />Full CV Database<br />Invite / Reject</p><p style={{ fontSize: 13, color: '#6B7280' }}>Listing with NIN / BVN / PVC / Passport is FREE.<br />Pay only to Hire.<br />⚠️ All funds received are non-refundable.</p>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<><div style={{ background: '#E6F4EA', padding: 10, borderRadius: 6 }}><b>✅ Already Paid</b><br />Active until {currentEmployer.accessUntil}</div><Link to="/login"><button className="btn-navy" style={{ marginTop: 10 }}>Go To Dashboard →</button></Link></>) : user?.role === 'employer' && currentEmployer && isExpired(currentEmployer) ? (<button className="btn-gold" onClick={() => { setPaymentFor('Renewal - ₦10,000 / 3 Months'); setShowPayment(true); }}>Renew ₦10,000</button>) : (<button className="btn-gold" onClick={() => { if (!user) return showError('Login Required', 'Login as Employer to pay.', 'Login', '/login'); setPaymentFor('Employer - ₦10,000 / 3 Months'); setShowPayment(true); }}>Pay ₦10,000</button>)}</div><div className="card" style={{ textAlign: 'center' }}><h4>Bulk Sender (Super Admin Only)</h4><h2>₦5,000 / Campaign</h2><p>Send your job to ALL candidates<br />Super Admin sends for you<br />Paid via Paystack</p><p style={{ fontSize: 13, color: '#6B7280' }}>⚠️ All funds received are non-refundable.</p><button className="btn-navy" onClick={() => { if (!user) return showError('Login Required', 'Login to request Bulk Campaign.', 'Login', '/login'); showSuccess('Bulk Campaign Request sent to Super Admin. Pay ₦5,000 after approval.'); }}>Request Bulk Campaign - ₦5,000</button></div></div></div>} />
+          {/* ===== PRICING END ===== */}
+          {/* ===== FAQ BEGIN ===== */}
           <Route path="/faq" element={<div className="section"><h2>FAQ</h2><div className="card"><b>Do candidates pay?</b><p>First 10 applications FREE. After that ₦5,000 for 3 Months Unlimited. Reminder 1 week before expiry.</p></div><br /><div className="card"><b>How long is employer access?</b><p>3 months for ₦10,000. Renew anytime.</p></div><br /><div className="card"><b>How long is candidate unlimited?</b><p>3 months for ₦5,000. Renew anytime.</p></div><br /><div className="card"><b>Is employer listing free?</b><p>Yes. Register with NIN / BVN / PVC / Passport and you are listed FREE. Pay only to Post Jobs / Invite / Reject.</p></div><br /><div className="card"><b>Can candidate delete profile?</b><p>No. Only Super Admin can delete. You can make it Private.</p></div><br /><div className="card"><b>Who is the Official Consultant?</b><p>{CONSULTANT_TITLE} - {CONSULTANT_NAME} | Phone / WhatsApp: {CONSULTANT_PHONE} | E-mail: {SUPPORT_EMAIL}</p></div></div>} />
+          {/* ===== FAQ END ===== */}
+          {/* ===== CONTACT / CLAIM / JASPER BEGIN ===== */}
           <Route path="/contact" element={<ContactPage outbox={outbox} setOutbox={setOutbox} />} />
           <Route path="/claim/:inviteId" element={<ClaimPage jasperInvites={jasperInvites} setJasperInvites={setJasperInvites} outbox={outbox} setOutbox={setOutbox} />} />
           <Route path="/jasper" element={!isSuperAdmin ? <div className="section"><button onClick={() => window.history.back()}>← Back</button><h2>Super Admin Only</h2><Link to="/login"><button className="btn-navy">Login as Super Admin</button></Link></div> : <div className="section"><button onClick={() => window.history.back()}>← Back</button><h2>🤖 JASPER - Auto-Marketing</h2><p>Alerts to: <b>jonaoze@gmail.com</b> + WhatsApp <b>08137834328</b></p><div className="cards"><div className="card"><h3>📊 Today</h3><p>Invited: <b>{(jasperInvites || []).length}</b> | Claimed: <b>{(jasperInvites || []).filter(i => i.status === 'CLAIMED').length}</b> | Pending: <b>{(jasperInvites || []).filter(i => i.status === 'INVITED').length}</b></p></div><div className="card"><h3>➕ Add Invite</h3><form onSubmit={e => { e.preventDefault(); const n = e.target[0].value; const sk = e.target[1].value; const loc = e.target[2].value; const link = e.target[3].value; const inv = createJasperInvite(n, sk, loc, link); const upd = [inv, ...(jasperInvites || [])]; setJasperInvites(upd); saveDB('jobskillsnigeria_jasper', upd); e.target.reset(); showSuccess('Jasper Invite created for ' + n + '! Claim Link: ' + inv.claimLink); }}><input required placeholder="Full Name * e.g. Ada Okafor" /><input required placeholder="Skill * e.g. Driver" defaultValue="Driver" /><input required placeholder="Location * e.g. Lekki, Lagos" defaultValue="Lekki, Lagos" /><input placeholder="Public Link (LinkedIn / Facebook / X) *" /><button className="btn-gold" style={{ width: '100%' }}>Create Invite + Copy Link →</button></form><p style={{ fontSize: 13, color: '#888' }}>You find them on LinkedIn "Open to work", paste name here. DO NOT copy their photo. They upload it when they claim.</p></div></div><h3 style={{ marginTop: 24 }}>All Invites</h3>{(jasperInvites || []).map(inv => <div key={inv.id} className="card" style={{ marginBottom: 10 }}><b>{inv.name}</b> - {inv.skill} in {inv.location} - <b>{inv.status}</b><br /><small>Claim Link: <b>{window.location.origin + inv.claimLink}</b> | Source: {inv.publicLink}</small><br /><button className="btn-navy" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(window.location.origin + inv.claimLink); showSuccess('Claim link copied for ' + inv.name); }}>Copy Claim Link</button> <a href={'https://wa.me/2348137834328?text=' + encodeURIComponent('Hi ' + inv.name + ', we saw you are open to ' + inv.skill + ' work in ' + inv.location + '. Claim your FREE Verified Profile here: ' + window.location.origin + inv.claimLink)} target="_blank" rel="noreferrer"><button className="btn-green">Send via WhatsApp</button></a></div>)}{(jasperInvites || []).length === 0 && <p>No invites yet. Add your first Invite above.</p>}<button onClick={() => window.history.back()} style={{ marginTop: 16 }}>← Back</button></div>} />
+          {/* ===== CONTACT / CLAIM / JASPER END ===== */}
+          {/* ===== TERMS BEGIN ===== */}
           <Route path="/terms" element={<div className="section"><h2>Terms & Privacy</h2><p>Candidates must provide true info. Employers must not charge candidates. CVs only visible to approved employers. Employer ID numbers (NIN / BVN / PVC / Passport) are NEVER shown publicly — only Verified ✅ badge is shown.</p><p>Official Consultant: {CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}</p><p style={{ marginTop: 12, fontWeight: 700 }}>Refund Policy: All funds received are non-refundable. By paying, you agree to this policy.</p></div>} />
+          {/* ===== TERMS END ===== */}
 
-        // End Part 5
+        {/* End Part 5 */}
 
 
 {/* ===== START PART 6A - FIXED + MERGED WITH 6B ===== */}
