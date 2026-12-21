@@ -257,7 +257,6 @@ function EmployerCVPage({ candidates, user, applications, jobs, employers }) {
 // SUPER ADMIN MUST CHANGE IT IMMEDIATELY AFTER FIRST LOGIN.
 // NEVER share this password in chat, screenshots, or GitHub.
 // ===== SUPER ADMIN PASSWORD END =====
-const [adminTab, setAdminTab] = useState('employers');
 const SUPER_ADMIN_PASSWORD = 'Admin123';
 
 // CORRECTED: Added hashPassword - Part 3 used it in handleLogin but it was never defined anywhere. Without this, Render fails with "hashPassword is not defined" on Super Admin login.
@@ -271,6 +270,7 @@ const hashPassword = async (pw) => {
 
 function App() {
   // ===== APP STATE - DATABASE BEGIN =====
+  
   const [candidates, setCandidates] = useState(() => loadDB('jobskillsnigeria_candidates', initialCandidates));
   const [employers, setEmployers] = useState(() => loadDB('jobskillsnigeria_employers', initialEmployers));
   const [usersDB, setUsersDB] = useState(() => loadDB('jobskillsnigeria_users', []));
@@ -281,6 +281,7 @@ function App() {
   const [user, setUser] = useState(() => loadDB('jobskillsnigeria_session', null));
   const [jobs, setJobs] = useState(() => loadDB('jobskillsnigeria_jobs', initialJobs));
   const [jasperInvites, setJasperInvites] = useState(() => loadDB('jobskillsnigeria_jasper', []));
+  const [adminTab, setAdminTab] = useState('employers');
   // ===== APP STATE - DATABASE END =====
 
   // ===== APP STATE - FORMS BEGIN =====
