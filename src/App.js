@@ -1179,14 +1179,15 @@ function App() {
     </div>)}
 
   </>)}
-</>}
+</>} />
+
+</Routes>
+
 {/* ===== DASHBOARD END ===== */}
 
 {/* CORRECTED: Deleted duplicate /apply/:id route - Part 5 already has /apply/:jobId -> ApplyPage. Duplicate used coverLetter / setCoverLetter which do NOT exist in App scope. That was the Render "coverLetter is not defined" error. */}
 
 {/* CORRECTED: Deleted duplicate /reset-super-password route - Part 5 already has it with SuperAdminResetForm (hashed). Duplicate used plain password + window._superCode. */}
-
-</Routes>
 
 {/* ===== FOOTER - Inside App, Before Closing ===== */}
 <footer style={{ textAlign: 'center', padding: 20, fontSize: 13, color: '#6B7280' }}>
