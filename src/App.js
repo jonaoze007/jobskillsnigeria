@@ -1215,7 +1215,7 @@ function App() {
     </div>)}
 
   </>)}
-</>}
+</>} />
 
 {/* ===== DASHBOARD END ===== */}
 
