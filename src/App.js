@@ -1034,11 +1034,11 @@ function App() {
         <b>{e.name}</b> - {e.email} - Status: <b>{e.status}</b> - Paid: {e.paid ? 'YES ✅' : 'NO ❌'} - ID: {e.idType || 'None'} - {e.idNumber ? '****' + String(e.idNumber).slice(-4) : 'No ID'}
         <br />
         <button className="btn-navy" onClick={() => setEditEmp({ ...e })}>Edit Employer →</button>
+        <button className="btn-gold" style={{ marginLeft: 8 }} onClick={() => approveEmployer(e.id)}>✅ Approve</button>
         {isSuperAdmin && <button className="btn-outline" style={{ marginLeft: 8 }} onClick={() => askDeleteEmployer(e)}>Delete (Super Admin Only)</button>}
       </div>
     ))}
     </div>)}
-
     {/* ===== EDIT EMPLOYER MODAL - CORRECTED IDENTIFICATION ===== */}
     {editEmp && (<div className="section" style={{ border: '3px solid #0B2C4A' }}><h2>✏️ Edit Employer - {editEmp.name}</h2>
     <p style={{ fontSize: 13, color: '#6B7280' }}>ID: {editEmp.id} | Email: {editEmp.email} | Phone: {editEmp.phone || '-'} | Paid: {editEmp.paid ? 'YES ✅' : 'NO ❌'}</p>
