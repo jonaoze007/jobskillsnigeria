@@ -494,6 +494,169 @@ function App() {
 
 
   // =====Part 4 begins PAYSTACK - NEW TAB + VERIFY BEGIN =====
+  // PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
+// JobSkillsNigeria.com - 10 FREE, Then ₦5,000 / 3 Months Unlimited
+// REAL PAYSTACK - Public Key lives in Part 1 ONLY. Do NOT re-declare it here.
+// Secret Key stays in Backend ONLY.
+// FIXED: Paystack New Tab + Verify with saved paymentFor. Full Part 4 restored.
+
+const loadPaystackScript = () => {
+  return new Promise((resolve) => {
+    if (window.PaystackPop) return resolve(true);
+    const s = document.createElement('script');
+    s.src = 'https://js.paystack.co/v1/inline.js';
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+};
+
+  const uploadCV = (cid) => {
+    if (!selectedFile) return showError('No File Selected', 'Choose CV first.', 'Back', '/login');
+    const duplicateOwner = candidates.find(c => c.id !== cid && (c.cvVersions || []).some(v => (v.name || '').toLowerCase() === selectedFile.name.toLowerCase()));
+    const r = new FileReader();
+    r.onload = (e) => {
+      const nv = { name: selectedFile.name, size: (selectedFile.size / 1024).toFixed(0) + 'KB', date: new Date().toLocaleDateString(), hash: selectedFile.name.toLowerCase() + '-' + selectedFile.size, uploaded: true, fileData: e.target.result };
+      setCandidates(candidates.map(c => { if (c.id !== cid) return c; if (duplicateOwner) return { ...c, cvVersions: [...(c.cvVersions || []), nv], flagged: true, flagReason: 'Duplicate CV - Same CV as ' + duplicateOwner.name + ' (' + duplicateOwner.email + '). Investigate.' }; return { ...c, cvVersions: [...(c.cvVersions || []), nv] }; }));
+      if (duplicateOwner) { sendEmail(SUPER_ADMIN_EMAIL, '⚠️ FRAUD ALERT - Duplicate CV', 'Candidate ' + user.name + ' uploaded CV ' + selectedFile.name + ' matching ' + duplicateOwner.name + '. Investigate.', outbox, setOutbox); showSuccess('CV uploaded BUT FLAGGED: Same as ' + duplicateOwner.name + '. Admin notified.'); }
+      else { setUploadStatus('✅ UPLOADED: ' + selectedFile.name + ' is now CURRENT. Old CVs in Archive. Employers see BOTH.'); sendEmail(user.email, 'JobSkillsNigeria - CV Uploaded', 'Your CV ' + selectedFile.name + ' uploaded successfully.', outbox, setOutbox); }
+      addActivity('Candidate ' + user.name + ' uploaded CV ' + selectedFile.name); setSelectedFile(null);
+    };
+    r.readAsDataURL(selectedFile);
+  };
+  // FIXED: Invite only if candidate applied to YOUR job + PAID + APPROVED - FREE Listing blocked
+  const inviteCandidate = (c, app) => {
+    if (user?.role === 'employer' && !currentEmployer?.paid) return showError('FREE Listing Only', 'You are listed FREE. Pay ₦10,000 to Invite candidates. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
+    if (user?.role === 'employer' && !currentEmployer?.canInvite) return showError('Not Approved', 'Wait for Admin approval after payment.', 'Back', '/login');
+    const targetApp = app || (applicationsDB || []).find(a => String(a.candidateId) === String(c.id) && (jobs || []).some(j => String(j.id) === String(a.jobId) && (j.employerEmail || '').toLowerCase() === (user?.email || '').toLowerCase()));
+    if (user?.role === 'employer' && !targetApp) return showError('Not Your Applicant', 'You can only invite candidates who applied to YOUR job.', 'Back', '/login');
+    sendInviteEmail(c, user.name, user.email);
+    if (targetApp) setApplicationsDB((applicationsDB || []).map(a => a.id === targetApp.id ? { ...a, status: 'Invited' } : a));
+    addActivity('Employer ' + user.name + ' invited ' + c.name + ' for interview'); showSuccess('Invitation sent to ' + c.name + '.');
+  };
+  const rejectCandidate = (c, app) => {
+    if (user?.role === 'employer' && !currentEmployer?.paid) return showError('FREE Listing Only', 'You are listed FREE. Pay ₦10,000 to Reject / Manage applicants. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
+    if (user?.role === 'employer' && !currentEmployer?.canInvite) return showError('Not Approved', 'FREE Listing only. Pay ₦10,000 + Wait for Admin approval to Invite / Reject. Note: All funds received are non-refundable.', 'Back', '/login');
+    const targetApp = app || (applicationsDB || []).find(a => String(a.candidateId) === String(c.id) && (jobs || []).some(j => String(j.id) === String(a.jobId) && (j.employerEmail || '').toLowerCase() === (user?.email || '').toLowerCase()));
+    if (user?.role === 'employer' && !targetApp) return showError('Not Your Applicant', 'You can only reject candidates who applied to YOUR job.', 'Back', '/login');
+    const rs = 'Did not qualify for this role - Employer review'; sendRejectEmail(c, user.name, user.email, rs);
+    if (targetApp) setApplicationsDB((applicationsDB || []).map(a => a.id === targetApp.id ? { ...a, status: 'Rejected' } : a));
+    addActivity('Employer ' + user.name + ' rejected ' + c.name); showSuccess('Rejection sent to ' + c.name + '.');
+  };
+  // FIXED: Post Job - BLOCKED if FREE LISTING / unpaid / not approved / suspended / expired + ₦ auto
+  const postNewJob = () => {
+    if (!user || user.role !== 'employer') return showError('Employer Only', 'Login as Employer to post.', 'Login', '/login');
+    if (!currentEmployer?.paid) return showError('Payment Required', 'You are listed FREE. Pay ₦10,000 first to Post Jobs. Listing is FREE, Hiring is Paid. Note: All funds received are non-refundable.', 'Pay Now', '/pricing');
+    if (!currentEmployer?.canInvite) return showError('Not Approved Yet', 'Wait for Admin approval after payment.', 'Back', '/login');
+    if (currentEmployer?.suspended) return showError('Account Suspended', 'Your account is suspended: ' + (currentEmployer.suspendReason || 'Contact Admin'), 'Back', '/login');
+    if (currentEmployer && isExpired(currentEmployer)) return showError('Subscription Expired', 'Your 3 months has elapsed. Please renew ₦10,000. Note: All funds received are non-refundable.', 'Back', '/login');
+    if (!newJob.title || !newJob.location) return showError('Missing', 'Fill Job Title + Location.', 'Back', '/login');
+    const jobToAdd = { id: Date.now(), title: newJob.title, company: currentEmployer?.name || user.company || user.name, location: newJob.location, salary: formatNaira(newJob.salary || 'Negotiable'), desc: newJob.desc || '', description: newJob.desc || '', employerEmail: user.email, createdAt: Date.now(), isNew: true };
+    setJobs([jobToAdd, ...jobs]);
+    setNewJob({ title: '', location: '', salary: '', desc: '' });
+    addActivity('Employer ' + user.name + ' posted job ' + jobToAdd.title + ' - now on Home as NEW');
+    showSuccess('Job Posted! Now FIRST on Home Page as Most Current.');
+  };
+  const approveEmployer = (id) => { const emp = (employers || []).find(e => e.id === id); if (emp && !emp.paid) return showError('FREE Listing - Not Paid', emp.name + ' is FREE LISTING only. They must Pay ₦10,000 first. You cannot Approve a FREE employer to Hire. Note: All funds received are non-refundable.', 'Back', '/login'); setEmployers(employers.map(e => e.id === id ? { ...e, status: 'APPROVED', canInvite: true, suspended: false, suspendReason: '', accessUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] } : e)); showSuccess('Employer approved - 3 months access started'); };
+  // NEW: Admin Suspend / Unsuspend - NO POPUP, one click
+  const toggleSuspendEmployer = (emp) => {
+    if (emp.suspended) {
+      setEmployers(employers.map(e => e.id === emp.id ? { ...e, suspended: false, suspendReason: '', status: 'APPROVED', canInvite: true } : e));
+      setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (emp.email || '').toLowerCase() ? { ...u, suspended: false } : u));
+      addActivity('Admin unsuspended employer ' + emp.name);
+      showSuccess('Employer ' + emp.name + ' UNSUSPENDED - Can login again.');
+    } else {
+      setEmployers(employers.map(e => e.id === emp.id ? { ...e, suspended: true, suspendReason: 'Suspended by Admin - Contact Admin', status: 'SUSPENDED', canInvite: false } : e));
+      setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (emp.email || '').toLowerCase() ? { ...u, suspended: true } : u));
+      addActivity('Admin suspended employer ' + emp.name);
+      showSuccess('Employer ' + emp.name + ' SUSPENDED.');
+    }
+  };
+  const toggleDisableCandidate = (cand) => {
+    if (cand.disabled) { setCandidates(candidates.map(c => c.id === cand.id ? { ...c, disabled: false, disableReason: '' } : c)); setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (cand.email || '').toLowerCase() ? { ...u, disabled: false } : u)); showSuccess('Login ENABLED for ' + cand.name); }
+    else { const reason = 'Disabled by Admin - Fraudulent registration / Duplicate identity - Under investigation'; setCandidates(candidates.map(c => c.id === cand.id ? { ...c, disabled: true, disableReason: reason, visibility: 'private' } : c)); setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === (cand.email || '').toLowerCase() ? { ...u, disabled: true } : u)); if ((user?.email || '').toLowerCase() === (cand.email || '').toLowerCase() && user?.role === 'candidate') setUser(null); addActivity('Admin disabled ' + cand.name + ' - ' + reason); showSuccess('Login DISABLED for ' + cand.name + '.'); }
+  };
+
+  const createAdmin = () => {
+    if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can create Admins.', 'Back', '/login');
+    if (!newAdminName || !newAdminEmail || !newAdminPass) return showError('Incomplete', 'Fill Admin Name, Email, Password.', 'Back', '/login');
+    if ((newAdminEmail || '').toLowerCase().trim() === SUPER_ADMIN_EMAIL.toLowerCase()) return showError('Reserved', 'You cannot create an Admin with the Super Admin email. There is ONLY ONE Super Admin. Use a different email.', 'Back', '/login');
+    if (usersDB.find(u => (u.email || '').toLowerCase() === (newAdminEmail || '').toLowerCase()) || (employers || []).find(e => (e.email || '').toLowerCase() === (newAdminEmail || '').toLowerCase()) || (candidates || []).find(c => (c.email || '').toLowerCase() === (newAdminEmail || '').toLowerCase())) return showError('Exists', 'Email already exists. One email = One account.', 'Back', '/login');
+    setUsersDB([...usersDB, { name: newAdminName, email: newAdminEmail, password: newAdminPass, role: 'admin', verified: true, suspended: false, disabled: false }]); addActivity('Super Admin created Admin ' + newAdminName + ' (' + newAdminEmail + ')'); setNewAdminName(''); setNewAdminEmail(''); setNewAdminPass(''); showSuccess('Admin ' + newAdminName + ' created. They can Disable but NEVER Delete.');
+  };
+  const toggleSuspendAdmin = (adminUser) => {
+    if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can suspend Admins.', 'Back', '/login');
+    const em = (adminUser.email || '').toLowerCase();
+    const isSuspended = adminUser.suspended || adminUser.disabled;
+    setUsersDB(usersDB.map(u => (u.email || '').toLowerCase() === em ? { ...u, suspended: !isSuspended, disabled: !isSuspended } : u));
+    if (!isSuspended && (user?.email || '').toLowerCase() === em && user?.role === 'admin') setUser(null);
+    addActivity('Super Admin ' + (isSuspended ? 'unsuspended' : 'suspended') + ' Admin ' + adminUser.name + ' (' + adminUser.email + ')');
+    showSuccess('Admin ' + adminUser.name + (isSuspended ? ' UNSUSPENDED - Can login again.' : ' SUSPENDED - Logged out immediately, cannot login.'));
+  };
+  const deleteAdmin = (adminUser) => {
+    if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can delete Admins.', 'Back', '/login');
+    const em = (adminUser.email || '').toLowerCase();
+    setUsersDB(usersDB.filter(u => (u.email || '').toLowerCase() !== em));
+    if ((user?.email || '').toLowerCase() === em && user?.role === 'admin') setUser(null);
+    addActivity('Super Admin deleted Admin ' + adminUser.name + ' (' + adminUser.email + ')');
+    showSuccess('Admin ' + adminUser.name + ' deleted - Access removed immediately.');
+  };
+  const createEmployerByAdmin = () => {
+    if (!newEmpName || !newEmpEmail || !newEmpPass) return showError('Incomplete', 'Fill Company Name, Email, Password.', 'Back', '/login');
+    const em = (newEmpEmail || '').toLowerCase().trim();
+    if (usersDB.find(u => (u.email || '').toLowerCase() === em) || employers.find(e => (e.email || '').toLowerCase() === em)) return showError('Exists', 'Email already exists.', 'Back', '/login');
+    setEmployers([...employers, { id: Date.now(), name: newEmpName, email: newEmpEmail, password: newEmpPass, phone: newEmpPhone, idType: '', idNumber: '', idVerified: false, listedFree: true, status: 'FREE LISTING - Ask them to add NIN / BVN / PVC / Passport + Pay', canInvite: false, paid: false, accessUntil: '-', suspended: false, suspendReason: '' }]);
+    setUsersDB([...usersDB, { name: newEmpName, email: newEmpEmail, password: newEmpPass, role: 'employer', verified: true }]);
+    addActivity('Admin added employer ' + newEmpName + ' (' + newEmpEmail + ') - FREE LISTING until payment');
+    setNewEmpName(''); setNewEmpEmail(''); setNewEmpPass(''); setNewEmpPhone('');
+    showSuccess('Employer ' + newEmpName + ' added as FREE LISTING. Tell them to login and Pay ₦10,000 to become Active. Note: All funds received are non-refundable.');
+  };
+  const handleApplyClick = (job) => { if (!user) return showError('Login Required', 'Login as Candidate to apply.', 'Login', '/login'); if (user.role !== 'candidate') return showError('Candidates Only', 'Only Candidates can apply.', 'Back', '/jobs'); window.location.href = '/apply/' + job.id; };
+  const submitApplicationFromPage = async (job, coverLetterText) => {
+    if (!coverLetterText || !coverLetterText.trim()) return showError('Cover Letter Required', 'Write a cover letter.', 'Back', '/jobs');
+    const already = applicationsDB.find(a => String(a.jobId) === String(job.id) && a.candidateEmail === user.email); if (already) return showError('Already Applied', 'You already applied for ' + job.title + ' on ' + already.date + '. Cannot apply twice.', 'Back', '/jobs');
+    // CANDIDATE RULE: 10 FREE, THEN ₦5,000 / 3 MONTHS UNLIMITED
+    const myAppsCount = (applicationsDB || []).filter(a => a.candidateEmail === user.email).length;
+    const candRec = candidates.find(c => (c.email || '').toLowerCase() === (user.email || '').toLowerCase());
+    const hasActiveSub = candRec?.candidatePaid && candRec?.candidateAccessUntil && candRec.candidateAccessUntil !== '-' && new Date(candRec.candidateAccessUntil) >= new Date();
+    if (myAppsCount >= 10 && !hasActiveSub) { setPaymentFor('Candidate - ₦5,000 / 3 Months Unlimited'); setShowPayment(true); return showError('10 FREE Applications Used', 'You have used your 10 FREE applications. Pay ₦5,000 ONCE to apply UNLIMITED for 3 Months. Reminder 1 week before expiry. Note: All funds received are non-refundable.', 'Pay ₦5,000 Now', '/pricing'); }
+    const newApp = { id: Date.now(), jobId: job.id, jobTitle: job.title, company: job.company, candidateName: user.name, candidateEmail: user.email, candidateId: user.candidateId, coverLetter: coverLetterText, status: 'Received', date: new Date().toLocaleString(), employerEmail: job.employerEmail || '' };
+    setApplicationsDB([...applicationsDB, newApp]); const targetId = user.candidateId || candidates.find(c => (c.email || '').toLowerCase() === (user.email || '').toLowerCase())?.id; if (targetId) setCandidates(candidates.map(c => c.id === targetId ? { ...c, applications: [...(c.applications || []), { job: job.title + ' - ' + job.company, status: 'Received' }] } : c));
+    const employerEmail = job.employerEmail || employers.find(e => e.name === job.company)?.email || 'hr@jobskillsnigeria.com'; try { await fetch(API + '/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ employerEmail, employerName: job.company, candidateName: user.name, candidateEmail: user.email, jobTitle: job.title, coverLetter: coverLetterText }) }); } catch (e) { console.log(e); }
+    addActivity('Candidate ' + user.name + ' applied for ' + job.title + (myAppsCount < 10 ? ' (FREE ' + (myAppsCount + 1) + '/10)' : ' (UNLIMITED 3 Months)')); showSuccess('Application sent to ' + job.company + '! ' + (myAppsCount < 10 ? 'FREE ' + (myAppsCount + 1) + '/10 - ' + (10 - (myAppsCount + 1)) + ' FREE left.' : 'UNLIMITED - 3 Months Active.')); window.location.href = '/login';
+  };
+  const askDeleteEmployer = (e) => { setPendingDelete({ type: 'employer', item: e }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); };
+  const askDeleteCandidate = (c) => { setPendingDelete({ type: 'candidate', item: c }); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50); };
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.type === 'employer') {
+      setEmployers(employers.filter(x => x.id !== pendingDelete.item.id));
+      addActivity('Super Admin deleted employer ' + pendingDelete.item.name);
+      showSuccess('Employer ' + pendingDelete.item.name + ' deleted totally.');
+    } else {
+      const delEmail = (pendingDelete.item.email || '').toLowerCase().trim();
+      if (!delEmail) {
+        setCandidates(candidates.filter(x => x.id !== pendingDelete.item.id));
+      } else {
+        setCandidates(candidates.filter(x => x.id !== pendingDelete.item.id && (x.email || '').toLowerCase().trim() !== delEmail));
+        if (delEmail !== SUPER_ADMIN_EMAIL.toLowerCase()) {
+          setUsersDB(usersDB.filter(u => (u.email || '').toLowerCase().trim() !== delEmail));
+        }
+      }
+      addActivity('Super Admin deleted candidate ' + pendingDelete.item.name);
+      showSuccess('Candidate ' + pendingDelete.item.name + ' deleted totally.');
+    }
+    setPendingDelete(null);
+  };
+  const cancelDelete = () => { setPendingDelete(null); };
+    const deleteApplication = (id) => { setApplicationsDB(applicationsDB.filter(a => a.id !== id)); addActivity('Super Admin deleted application ID ' + id); showSuccess('Application deleted.'); };
+  const deleteJob = (id) => { const j = (jobs || []).find(x => x.id === id); setJobs((jobs || []).filter(x => x.id !== id)); setApplicationsDB((applicationsDB || []).filter(a => String(a.jobId) !== String(id))); addActivity('Admin deleted job ' + (j ? j.title + ' - ' + j.company : id)); showSuccess('Job deleted: ' + (j ? j.title : '')); };
+  const saveEditedJob = () => { if (!editJob.title || !editJob.location) return showError('Incomplete', 'Fill Job Title + Location.', 'Back', '/login'); setJobs((jobs || []).map(j => j.id === editJob.id ? { ...editJob, salary: formatNaira(editJob.salary) } : j)); addActivity('Admin edited job ' + editJob.title + ' - ' + editJob.company); setEditJob(null); showSuccess('Job updated - Spelling / Salary corrected.'); };
+  const clearExpiredTracks = () => { let removed = 0; let removedAct = 0; const newCands = (candidates || []).map(c => { const kept = (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)); removed += (c.cvViews || []).length - kept.length; return { ...c, cvViews: kept }; }); const keptActs = (activities || []).filter(a => !isOlderThan14Days(a.date)); removedAct = (activities || []).length - keptActs.length; setCandidates(newCands); setActivities(keptActs); addActivity('Admin cleared expired tracks - ' + removed + ' old CV views + ' + removedAct + ' old activities removed (older than 14 days)'); showSuccess('Expired tracks cleared: ' + removed + ' old CV views + ' + removedAct + ' old activities removed. Recent (under 14 days) kept.'); };
+  // ADMIN ONLY - Backup Login Archive at 1000 lines - Downloads file, NEVER deletes history - Keeps most recent 200 on screen
+  const backupLoginLogs = () => { if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can backup Login Archive.', 'Back', '/login'); const now = new Date(); const mm = String(now.getMonth() + 1).padStart(2, '0'); const yyyy = now.getFullYear(); const fileName = 'archive_' + mm + '_' + yyyy + '.txt'; let text = 'JOBSKILLSNIGERIA - ADMIN LOGIN / LOGOUT + PAGE VISITS ARCHIVE - ' + mm + '/' + yyyy + '\nTotal Login Logs: ' + loginLogs.length + ' | Total Page Visits: ' + adminPageLogs.length + '\n\n--- LOGIN / LOGOUT (by Email) ---\n'; loginLogs.forEach((l, i) => { text += (i + 1) + '. ' + l.name + ' | ' + l.email + ' | ' + l.role + ' | LOGIN: ' + l.loginAt + ' | LOGOUT: ' + (l.logoutAt || 'Still Logged In') + '\n'; }); text += '\n--- ADMIN PAGE VISITS (by Email) ---\n'; adminPageLogs.forEach((p, i) => { text += (i + 1) + '. ' + p.email + ' | ' + p.name + ' | Visited: ' + p.page + ' | ' + p.time + '\n'; }); const blob = new Blob([text], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); addActivity('Super Admin backed up Admin Login Archive to \\data\\archive\\' + mm + '\\' + yyyy + ' - ' + fileName + ' - ' + loginLogs.length + ' logins + ' + adminPageLogs.length + ' page visits'); setLoginLogs(prev => prev.slice(-200)); setAdminPageLogs(prev => prev.slice(-200)); showSuccess('Backup downloaded: ' + fileName + ' - Save it to \\data\\archive\\' + mm + '\\' + yyyy + ' - Most recent 200 kept on screen. Full history is in the file, never deleted.'); };
+
+  // ===== PAYSTACK - NEW TAB + VERIFY BEGIN =====
   // FIXED: New Tab flow. Saves ref + email + paymentFor. Verify uses SAVED paymentFor, not live state (lost on reload).
   // Auto-checks on load when Paystack redirects back with ?reference=XXX
   useEffect(() => { checkPaystackReturn(); }, []);
@@ -591,7 +754,7 @@ function App() {
         return;
       }
       if (data?.authorization_url) {
-        // Backend returned URL but no reference - save a fallback ref so Verify still has something to try
+        // Backend returned URL but no reference - save email + paymentFor so Verify still has something to try
         localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
         localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
         window.open(data.authorization_url, '_blank');
