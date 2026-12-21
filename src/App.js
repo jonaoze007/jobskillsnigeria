@@ -493,7 +493,7 @@ function App() {
 
 // PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
 // JobSkillsNigeria.com - 10 FREE, Then ₦5,000 / 3 Months Unlimited
-// FINAL - Paystack NEW TAB ONLY - NO POPUP. Popup code deleted from YOUR file.
+// CORRECTED: Popup deleted. "Payment Not Verified" deleted. Now: AWAIT VERIFICATION.
 // Secret Key stays in Backend ONLY. Frontend needs NO Paystack key.
 
   const uploadCV = (cid) => {
@@ -635,10 +635,9 @@ function App() {
   const clearExpiredTracks = () => { let removed = 0; let removedAct = 0; const newCands = (candidates || []).map(c => { const kept = (c.cvViews || []).filter(v => !isOlderThan14Days(v.date)); removed += (c.cvViews || []).length - kept.length; return { ...c, cvViews: kept }; }); const keptActs = (activities || []).filter(a => !isOlderThan14Days(a.date)); removedAct = (activities || []).length - keptActs.length; setCandidates(newCands); setActivities(keptActs); addActivity('Admin cleared expired tracks - ' + removed + ' old CV views + ' + removedAct + ' old activities removed (older than 14 days)'); showSuccess('Expired tracks cleared: ' + removed + ' old CV views + ' + removedAct + ' old activities removed. Recent (under 14 days) kept.'); };
   const backupLoginLogs = () => { if (!isSuperAdmin) return showError('Super Admin Only', 'Only Super Admin can backup Login Archive.', 'Back', '/login'); const now = new Date(); const mm = String(now.getMonth() + 1).padStart(2, '0'); const yyyy = now.getFullYear(); const fileName = 'archive_' + mm + '_' + yyyy + '.txt'; let text = 'JOBSKILLSNIGERIA - ADMIN LOGIN / LOGOUT + PAGE VISITS ARCHIVE - ' + mm + '/' + yyyy + '\nTotal Login Logs: ' + loginLogs.length + ' | Total Page Visits: ' + adminPageLogs.length + '\n\n--- LOGIN / LOGOUT (by Email) ---\n'; loginLogs.forEach((l, i) => { text += (i + 1) + '. ' + l.name + ' | ' + l.email + ' | ' + l.role + ' | LOGIN: ' + l.loginAt + ' | LOGOUT: ' + (l.logoutAt || 'Still Logged In') + '\n'; }); text += '\n--- ADMIN PAGE VISITS (by Email) ---\n'; adminPageLogs.forEach((p, i) => { text += (i + 1) + '. ' + p.email + ' | ' + p.name + ' | Visited: ' + p.page + ' | ' + p.time + '\n'; }); const blob = new Blob([text], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); addActivity('Super Admin backed up Admin Login Archive to \\data\\archive\\' + mm + '\\' + yyyy + ' - ' + fileName + ' - ' + loginLogs.length + ' logins + ' + adminPageLogs.length + ' page visits'); setLoginLogs(prev => prev.slice(-200)); setAdminPageLogs(prev => prev.slice(-200)); showSuccess('Backup downloaded: ' + fileName + ' - Save it to \\data\\archive\\' + mm + '\\' + yyyy + ' - Most recent 200 kept on screen. Full history is in the file, never deleted.'); };
 
-  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - FINAL BEGIN =====
-  // FINAL: No PaystackPop, no openIframe, no loadPaystackScript, no PAYSTACK_PUBLIC_KEY.
-  // Flow ONLY: Backend /api/paystack/initialize -> authorization_url -> window.open in NEW TAB -> Redirect back -> Verify.
-  // Retry 2x for Render cold start - first fetch often fails with "Failed to fetch" when Render is asleep.
+  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - AWAIT VERIFICATION BEGIN =====
+  // CORRECTED: No PaystackPop, no openIframe, no PAYSTACK_PUBLIC_KEY.
+  // "Payment Not Verified" DELETED. Now: if verify fails / amount mismatches / backend slow -> AWAIT VERIFICATION, never lose payment.
   // useEffect guarded - only auto-checks if ?reference= in URL or saved ref exists.
   useEffect(() => { const params = new URLSearchParams(window.location.search); const hasRef = params.get('reference') || params.get('trxref'); const hasSaved = localStorage.getItem('jobskillsnigeria_pending_paystack_ref'); if (hasRef || hasSaved) checkPaystackReturn(true); }, []);
 
@@ -650,38 +649,63 @@ function App() {
     const isCandidate = effectivePaymentFor.includes('Candidate');
     const amountNaira = isCandidate ? 5000 : 10000;
     if (!reference) { setPaying(false); return showError('No Reference', 'No Paystack reference found. Click Pay Again, or contact Admin on ' + CONSULTANT_PHONE, 'Pay Again →', '/pricing'); }
-    try {
-      const v = await fetch(API + '/api/paystack/verify?reference=' + reference);
-      const data = await v.json();
-      if (!data || !data.success || Number(data.amount) !== amountNaira * 100) throw new Error('Verification failed - amount mismatch: expected ' + (amountNaira * 100) + ', got ' + data?.amount);
-      const ref = reference;
-      const until = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const until = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const markAwaitVerification = (paidAmount) => {
       localStorage.removeItem('jobskillsnigeria_pending_paystack_ref');
       localStorage.removeItem('jobskillsnigeria_pending_paystack_email');
       localStorage.removeItem('jobskillsnigeria_pending_paystack_for');
       if (isCandidate) {
-        setCandidates(candidates.map(c => (c.email || '').toLowerCase() === payerEmailLower ? { ...c, candidatePaid: true, candidateAccessUntil: until } : c));
-        sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received ₦5,000 - 3 Months Unlimited', 'Payment successful! Ref: ' + ref + '\nYou can now apply UNLIMITED for 3 Months until ' + until + '.\nWe will remind you 1 week before expiry.\n\nNote: All funds received are non-refundable.', outbox, setOutbox);
-        addActivity('Candidate ' + payerEmail + ' paid ₦5,000 for 3 Months Unlimited - Until ' + until + ' - Ref: ' + ref);
+        setCandidates(candidates.map(c => (c.email || '').toLowerCase() === payerEmailLower ? { ...c, candidatePaid: true, candidateAccessUntil: until, candidateAwaitVerification: true, candidatePayRef: reference } : c));
+        sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received - Await Verification - Ref: ' + reference, 'We received your payment. Ref: ' + reference + ' Status: AWAIT VERIFICATION - Admin will confirm and activate your UNLIMITED access. Note: All funds received are non-refundable.', outbox, setOutbox);
+        addActivity('Candidate ' + payerEmail + ' paid - AWAIT VERIFICATION - Ref: ' + reference);
         setShowPayment(false); setPaying(false);
-        showSuccess('Payment successful! Ref: ' + ref + '. UNLIMITED for 3 Months until ' + until + '. Go apply!');
+        showSuccess('Payment received! Ref: ' + reference + '. Status: AWAIT VERIFICATION - Admin will confirm and activate you. Do NOT pay again.');
         window.location.href = '/login';
         return true;
       }
       const exists = employers.find(e => (e.email || '').toLowerCase() === payerEmailLower);
       if (exists) {
-        setEmployers(employers.map(e => (e.email || '').toLowerCase() === payerEmailLower ? { ...e, paid: true, status: 'PAID - Waiting Admin Approval', accessUntil: until, canInvite: e.canInvite, suspended: false, suspendReason: '' } : e));
+        setEmployers(employers.map(e => (e.email || '').toLowerCase() === payerEmailLower ? { ...e, paid: true, status: 'AWAIT VERIFICATION', accessUntil: until, canInvite: false, suspended: false, suspendReason: '', payRef: reference } : e));
       } else {
-        setEmployers([...employers, { id: Date.now(), name: user?.name || reg.name || payerEmail, email: payerEmail, status: 'PAID - Waiting Admin Approval', canInvite: false, paid: true, accessUntil: until }]);
+        setEmployers([...employers, { id: Date.now(), name: user?.name || reg.name || payerEmail, email: payerEmail, status: 'AWAIT VERIFICATION', canInvite: false, paid: true, accessUntil: until, payRef: reference }]);
       }
-      sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received ₦10,000 - ' + effectivePaymentFor, 'Payment successful! Ref: ' + ref + '\nPlan: ' + effectivePaymentFor + '\nAccess until: ' + until + '\n\nNote: All funds received are non-refundable.', outbox, setOutbox);
-      addActivity('Employer ' + payerEmail + ' paid ₦10,000 - ' + effectivePaymentFor + ' - Access until ' + until);
+      sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received - Await Verification - Ref: ' + reference, 'We received your payment. Ref: ' + reference + ' Plan: ' + effectivePaymentFor + ' Status: AWAIT VERIFICATION - Admin will confirm and approve you. Note: All funds received are non-refundable.', outbox, setOutbox);
+      addActivity('Employer ' + payerEmail + ' paid - AWAIT VERIFICATION - Ref: ' + reference + ' - ' + effectivePaymentFor);
       setShowPayment(false); setPaying(false);
-      showSuccess('Payment successful! Ref: ' + ref + '. ' + effectivePaymentFor + ' - Access until ' + until + '. Admin will approve you.');
+      showSuccess('Payment received! Ref: ' + reference + '. Status: AWAIT VERIFICATION - Admin will confirm and approve you. Do NOT pay again.');
+      return true;
+    };
+    try {
+      const v = await fetch(API + '/api/paystack/verify?reference=' + reference);
+      const data = await v.json();
+      if (!data || !data.success) return markAwaitVerification(data?.amount);
+      if (Number(data.amount) !== amountNaira * 100) return markAwaitVerification(Number(data.amount));
+      const ref = reference;
+      localStorage.removeItem('jobskillsnigeria_pending_paystack_ref');
+      localStorage.removeItem('jobskillsnigeria_pending_paystack_email');
+      localStorage.removeItem('jobskillsnigeria_pending_paystack_for');
+      if (isCandidate) {
+        setCandidates(candidates.map(c => (c.email || '').toLowerCase() === payerEmailLower ? { ...c, candidatePaid: true, candidateAccessUntil: until } : c));
+        sendEmail(payerEmail, 'JobSkillsNigeria - Payment Verified ₦5,000 - 3 Months Unlimited', 'Payment verified! Ref: ' + ref + ' You can now apply UNLIMITED for 3 Months until ' + until + '. Note: All funds received are non-refundable.', outbox, setOutbox);
+        addActivity('Candidate ' + payerEmail + ' paid ₦5,000 verified - Until ' + until + ' - Ref: ' + ref);
+        setShowPayment(false); setPaying(false);
+        showSuccess('Payment verified! Ref: ' + ref + '. UNLIMITED for 3 Months until ' + until + '. Go apply!');
+        window.location.href = '/login';
+        return true;
+      }
+      const exists2 = employers.find(e => (e.email || '').toLowerCase() === payerEmailLower);
+      if (exists2) {
+        setEmployers(employers.map(e => (e.email || '').toLowerCase() === payerEmailLower ? { ...e, paid: true, status: 'PAID - Waiting Admin Approval', accessUntil: until, canInvite: e.canInvite, suspended: false, suspendReason: '', payRef: ref } : e));
+      } else {
+        setEmployers([...employers, { id: Date.now(), name: user?.name || reg.name || payerEmail, email: payerEmail, status: 'PAID - Waiting Admin Approval', canInvite: false, paid: true, accessUntil: until, payRef: ref }]);
+      }
+      sendEmail(payerEmail, 'JobSkillsNigeria - Payment Verified ₦10,000 - ' + effectivePaymentFor, 'Payment verified! Ref: ' + ref + ' Plan: ' + effectivePaymentFor + ' Access until: ' + until + ' Note: All funds received are non-refundable.', outbox, setOutbox);
+      addActivity('Employer ' + payerEmail + ' paid ₦10,000 verified - ' + effectivePaymentFor + ' - Access until ' + until);
+      setShowPayment(false); setPaying(false);
+      showSuccess('Payment verified! Ref: ' + ref + '. ' + effectivePaymentFor + ' - Access until ' + until + '. Admin will approve you.');
       return true;
     } catch (e) {
-      setPaying(false);
-      return showError('Payment Not Verified', 'Paystack charged you but verification failed. Send your Ref to Admin. Do NOT pay again. Ref: ' + reference, 'Back', '/pricing');
+      return markAwaitVerification(null);
     }
   };
 
@@ -723,7 +747,6 @@ function App() {
           if (data?.reference) localStorage.setItem('jobskillsnigeria_pending_paystack_ref', data.reference);
           localStorage.setItem('jobskillsnigeria_pending_paystack_email', payerEmail);
           localStorage.setItem('jobskillsnigeria_pending_paystack_for', paymentFor);
-          // NEW TAB - full tab, not a popup. Never blocked like popup.
           window.open(data.authorization_url, '_blank');
           setPaying(false);
           showSuccess('Paystack opened in a NEW TAB. Complete payment there, then come back here and click "I Have Paid - Verify".');
@@ -739,7 +762,7 @@ function App() {
     setPaying(false);
     return showError('Paystack Could Not Start', 'Could not reach backend: ' + lastErr + '. API used: ' + API + '. Check: 1) Backend is running on Render, 2) Backend has /api/paystack/initialize redeployed. New Tab only, no popup.', 'Pay Again →', '/pricing');
   };
-  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - FINAL END =====
+  // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - AWAIT VERIFICATION END =====
 
   // End Part 4
 
