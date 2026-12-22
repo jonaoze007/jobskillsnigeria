@@ -154,3 +154,16 @@ footer a{color:#fff} footer h3 span{color:#D4AF37}
     gap:8px !important;
   }
 }
+
+/* FINAL OVERRIDE - hide top bar on mobile, must be last */
+@media(max-width:768px){
+  #root div.top-strip,
+  div.top-strip{
+    display:none !important;
+    visibility:hidden !important;
+    height:0 !important;
+    padding:0 !important;
+    margin:0 !important;
+    overflow:hidden !important;
+  }
+}
