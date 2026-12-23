@@ -1,4 +1,4 @@
-
+﻿
 // PART 1 / 6 - Imports + Helpers + ApplyPage + ContactPage
 // JobSkillsNigeria.com - BRAND
 // Slogan: ...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!
@@ -16,6 +16,9 @@ const saveDB = (key, val) => localStorage.setItem(key, JSON.stringify(val));
 const BRAND = 'JobSkillsNigeria.com';
 const TAGLINE = 'Job Skills in Nigeria';
 const SLOGAN = '...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!';
+
+//***HERO IMAGE - CHANGE ONLY THIS ONE LINE TO CHANGE HOMEPAGE PHOTO***
+const HERO_IMAGE_URL = 'https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800';
 const C = { navy: '#0A1F44', gold: '#D4AF37', goldDark: '#B8962E', green: '#0E7A3E', light: '#F7F8FA', white: '#FFFFFF', text: '#333333', muted: '#6B7280', border: '#E8E8E8' };
 
 // FIXED: LIVE BACKEND - Was localhost, now Render. Never use localhost on live site.
@@ -135,12 +138,11 @@ function ApplyPage({ jobs, user, onSubmit }) {
 function ContactPage({ outbox, setOutbox }) {
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
-  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>?? Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p><p style={{ margin: '4px 0' }}>?? E-mail: <b>{SUPPORT_EMAIL}</b></p><p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>? Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message ?</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\n\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message ?'}</button></form>)}</div>);
+  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>?? Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p><p style={{ margin: '4px 0' }}>?? E-mail: <b>{SUPPORT_EMAIL}</b></p><p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>? Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message ?</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\\n\\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message ?'}</button></form>)}</div>);
 }
 // PHASE 1 ===== JASPER - AUTO MARKETING (LEGAL: FIND -> INVITE -> CLAIM) =====
 const JASPER_ALERT_WHATSAPP = '+234 813 7834 328'; // Change to your alert number
 const JASPER_ALERT_EMAIL = 'jonaoze@gmail.com'; // Admin alerts go here, NOT public Support@
-const JASPER_ENABLED = true;
 
 // Jasper Invite - Admin creates this, talent claims it
 const createJasperInvite = (name, skill, location, publicLink) => {
@@ -199,7 +201,6 @@ function ClaimPage({ jasperInvites, setJasperInvites, outbox, setOutbox }) {
 }
 // End Part 1
 
-
 // PART 2 / 6 - AdminCandidatePage + EmployerCVPage + TrackAdminPages
 // JobSkillsNigeria.com - Gold #D4AF37 | Navy #0A1F44 | Green #0E7A3E
 
@@ -225,6 +226,7 @@ function AdminCandidatePage({ candidates, setCandidates, user }) {
   // FIXED: Safe CV viewer - Blob URL, no document.write with raw data
   const openCVInNewTab = (fileName) => {
     if (!fileName) { setDownloadMsg('CV not uploaded yet!!'); return; }
+
     const fileObj = allCVs.find(v => v.name === fileName);
     if (!fileObj || !fileObj.fileData || fileObj.fileData === 'real-upload' || fileObj.fileData.length < 100) { setDownloadMsg('CV not uploaded yet!!'); return; }
     try {
@@ -324,7 +326,6 @@ function EmployerCVPage({ candidates, user, applications, jobs, employers }) {
 
 // End Part 2
 
-
 // START PART 3 / 6 - App State + Register / Login / CV Click - App STAYS OPEN
 // ===== SUPER ADMIN PASSWORD BEGIN =====
 // Initial password is STILL "Admin123" for first-time setup ONLY.
@@ -342,6 +343,9 @@ const hashPassword = async (pw) => {
   } catch (e) { return 'hash_' + (pw || ''); }
 };
 
+function EyeWrap({ show, onToggle, children }) { return (<div style={{ position: 'relative', width: '100%' }}>{children}<button type="button" onClick={onToggle} style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 18 }}>{show ? 'X' : 'EYE'}</button></div>); }
+function ChangePasswordBox({ title, current, setCurrent, showCurrent, setShowCurrent, newPass, setNewPass, showNew, setShowNew, confirm, setConfirm, showConfirm, setShowConfirm, onSubmit }) { return (<div style={{ border: '2px solid #D4AF37', padding: 14, borderRadius: 8, marginTop: 14 }}><h3>{title}</h3><label>Current Password</label><EyeWrap show={showCurrent} onToggle={() => setShowCurrent(!showCurrent)}><input type={showCurrent ? 'text' : 'password'} value={current} onChange={e => setCurrent(e.target.value)} placeholder="Enter current password" style={{ width: '100%', paddingRight: 42 }} /></EyeWrap><label>New Password (min 6)</label><EyeWrap show={showNew} onToggle={() => setShowNew(!showNew)}><input type={showNew ? 'text' : 'password'} value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="New password" style={{ width: '100%', paddingRight: 42 }} /></EyeWrap><label>Confirm New Password</label><EyeWrap show={showConfirm} onToggle={() => setShowConfirm(!showConfirm)}><input type={showConfirm ? 'text' : 'password'} value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Type new password again" style={{ width: '100%', paddingRight: 42 }} /></EyeWrap><button className="btn-gold" style={{ marginTop: 10, width: '100%' }} onClick={onSubmit}>Change Password</button></div>); }
+
 function App() {
   // ===== APP STATE - DATABASE BEGIN =====
   const [candidates, setCandidates] = useState(() => loadDB('jobskillsnigeria_candidates', initialCandidates));
@@ -353,6 +357,7 @@ function App() {
   const [views, setViews] = useState(() => loadDB('jobskillsnigeria_views', 0));
   const [user, setUser] = useState(() => loadDB('jobskillsnigeria_session', null));
   const [jobs, setJobs] = useState(() => loadDB('jobskillsnigeria_jobs', initialJobs));
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false); //***LOCALHOST MENU - dropdown on mobile only***
   const [jasperInvites, setJasperInvites] = useState(() => loadDB('jobskillsnigeria_jasper', []));
   // ===== APP STATE - DATABASE END =====
 
@@ -453,6 +458,7 @@ const [candidateLoginLogs, setCandidateLoginLogs] = useState(() => loadDB('jobsk
   const [adminJobsPage, setAdminJobsPage] = useState(1);
   const [adminCandPage, setAdminCandPage] = useState(1);
   const [adminAppsPage, setAdminAppsPage] = useState(1);
+
   const [adminEmpPage, setAdminEmpPage] = useState(1);
   const [adminLoginPage, setAdminLoginPage] = useState(1);
   const [adminVisitPage, setAdminVisitPage] = useState(1);
@@ -565,7 +571,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
   // ===== AUTO BACKUP - FIXED - Every 7 days, reads last backup from localStorage, not empty state =====
   useEffect(() => {
     const lastRaw = localStorage.getItem('jobskillsnigeria_last_archive_backup') || '';
-    const last = lastRaw ? new Date(lastRaw.replace(/"/g, '')).getTime() : 0;
+    const last = lastRaw ? new Date(lastRaw.replace(/\"/g, '')).getTime() : 0;
     if (last && Date.now() - last < 7 * 24 * 60 * 60 * 1000) return;
     const to = new Date().toISOString().slice(0, 10);
     const fromD = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -662,13 +668,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
 
   // End Part 3
 
-
-
-
-
-
 // PART 4 / 6 - Upload / Invite / Disable / Admin / Apply / Delete / Payment
-
 
   // ===== PART 4 - ARCHIVE STATES - BEGIN =====
   const [applicationArchive, setApplicationArchive] = useState(() => loadDB('jobskillsnigeria_application_archive', []));
@@ -685,6 +685,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
       const nv = { name: selectedFile.name, size: (selectedFile.size / 1024).toFixed(0) + 'KB', date: new Date().toLocaleDateString(), hash: selectedFile.name.toLowerCase() + '-' + selectedFile.size, uploaded: true, fileData: e.target.result };
       setCandidates(candidates.map(c => { if (c.id !== cid) return c; if (duplicateOwner) return { ...c, cvVersions: [...(c.cvVersions || []), nv], flagged: true, flagReason: 'Duplicate CV - Same CV as ' + duplicateOwner.name + ' (' + duplicateOwner.email + '). Investigate.' }; return { ...c, cvVersions: [...(c.cvVersions || []), nv] }; }));
       if (duplicateOwner) { sendEmail(SUPER_ADMIN_EMAIL, '⚠️ FRAUD ALERT - Duplicate CV', 'Candidate ' + user.name + ' uploaded CV ' + selectedFile.name + ' matching ' + duplicateOwner.name + '. Investigate.', outbox, setOutbox); showSuccess('CV uploaded BUT FLAGGED: Same as ' + duplicateOwner.name + '. Admin notified.'); }
+
       else { setUploadStatus('✅ UPLOADED: ' + selectedFile.name + ' is now CURRENT. Old CVs in Archive. Employers see BOTH.'); sendEmail(user.email, 'JobSkillsNigeria - CV Uploaded', 'Your CV ' + selectedFile.name + ' uploaded successfully.', outbox, setOutbox); }
       addActivity('Candidate ' + user.name + ' uploaded CV ' + selectedFile.name); setSelectedFile(null);
     };
@@ -917,6 +918,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
       sendEmail(payerEmail, 'JobSkillsNigeria - Payment Received - Await Verification - Ref: ' + reference, 'We received your payment. Ref: ' + reference + ' Plan: ' + effectivePaymentFor + ' Status: AWAIT VERIFICATION - Admin will confirm and approve you. Do NOT pay again.', outbox, setOutbox);
       addActivity('Employer ' + payerEmail + ' paid - AWAIT VERIFICATION - Ref: ' + reference + ' - ' + effectivePaymentFor);
       setShowPayment(false); setPaying(false);
+
       showSuccess('Payment received! Ref: ' + reference + '. Status: AWAIT VERIFICATION - Admin will confirm and approve you. Do NOT pay again.');
       return true;
     };
@@ -1009,7 +1011,6 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
   // ===== PAYSTACK - NEW TAB ONLY - NO POPUP - AWAIT VERIFICATION END =====
 
   // End Part 4
-
 
 // PART 5 / 6 - Error + Payment + Navbar + Public Pages + JASPER - App STILL OPEN
 
@@ -1154,7 +1155,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
       <TrackAdminPages user={user} onVisit={logAdminPage} />
       {pageError ? ErrorPage : showPayment ? PaymentPage : (<>
         <div className="top-strip"><span>📞 {CONSULTANT_PHONE} | WhatsApp Same</span><span>✉️ {SUPPORT_EMAIL}</span><span>📍 Lagos, Nigeria | {CONSULTANT_NAME}</span></div>
-        <nav className="main-nav"><Link to="/" className="logo"><img src="/logo-jobskillsnigeria.png" alt="JobSkillsNigeria.com" className="logo-img" /><span className="logo-text"><span className="logo-name">JobSkillsNigeria<span>.com</span></span><span className="logo-tag">JOB SKILLS IN NIGERIA</span><span className="brand-slogan">...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!</span></span></Link><div className="nav-right"><div className="nav-links"><Link to="/">Home</Link><Link to="/about">About</Link><Link to="/how-it-works">How It Works</Link><Link to="/jobs" onClick={() => setJobsPage(1)}>Jobs</Link><Link to="/candidates-page">For Candidates</Link><Link to="/employers-page">For Employers</Link><Link to="/pricing">Pricing</Link><Link to="/faq">FAQ</Link><Link to="/contact">Contact Us</Link>{isSuperAdmin && <Link to="/jasper">🤖 Jasper</Link>}{isSuperAdmin && <Link to="/change-super-password">🔐 Change Password</Link>}</div><div className="nav-login-row">{user ? <button onClick={() => setUser(null)}>Logout ({user.name} {isSuperAdmin ? '👑 SUPER ADMIN' : ''})</button> : <Link to="/login"><button>Login / Register</button></Link>}</div></div></nav>
+        <nav className="main-nav"><Link to="/" className="logo" onClick={() => setMobileMenuOpen(false)}><img src="/logo-jobskillsnigeria.png" alt="JobSkillsNigeria.com" className="logo-img" /><span className="logo-text"><span className="logo-name">JobSkillsNigeria<span>.com</span></span><span className="logo-tag">JOB SKILLS IN NIGERIA</span><span className="brand-slogan">...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!</span></span></Link><div className="nav-right"><button className="mobile-menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? "Close Menu" : "Menu"} </button><div className={`nav-links ${mobileMenuOpen ? "mobile-open" : "mobile-closed"}`}><Link to="/" onClick={() => setMobileMenuOpen(false)}>Home</Link><Link to="/about" onClick={() => setMobileMenuOpen(false)}>About</Link><Link to="/how-it-works" onClick={() => setMobileMenuOpen(false)}>How It Works</Link><Link to="/jobs" onClick={() => { setJobsPage(1); setMobileMenuOpen(false); }}>Jobs</Link><Link to="/candidates-page" onClick={() => setMobileMenuOpen(false)}>For Candidates</Link><Link to="/employers-page" onClick={() => setMobileMenuOpen(false)}>For Employers</Link><Link to="/pricing" onClick={() => setMobileMenuOpen(false)}>Pricing</Link><Link to="/faq" onClick={() => setMobileMenuOpen(false)}>FAQ</Link><Link to="/contact" onClick={() => setMobileMenuOpen(false)}>Contact Us</Link>{isSuperAdmin && <Link to="/jasper" onClick={() => setMobileMenuOpen(false)}>Jasper</Link>}{isSuperAdmin && <Link to="/change-super-password" onClick={() => setMobileMenuOpen(false)}>Change Password</Link>}</div><div className="nav-login-row">{user ? <button onClick={() => setUser(null)}>Logout ({user.name} {isSuperAdmin ? "SUPER ADMIN" : ""})</button> : <Link to="/login"><button>Login / Register</button></Link>}</div></div></nav>
         {successMsg && <div style={{ background: '#E6F4EA', color: '#0E7A3E', padding: 16, textAlign: 'center', fontWeight: '700', fontSize: 18 }}>{successMsg} <span style={{ cursor: 'pointer' }} onClick={() => setSuccessMsg('')}>✕</span></div>}
         {user?.role === 'candidate' && uploadStatus && <div style={{ background: '#E8F0FE', padding: 16, textAlign: 'center', fontWeight: '700', fontSize: 18 }}>{uploadStatus}</div>}
         {user?.role === 'candidate' && candidateHasActiveSub() && candidateDaysLeft() <= 7 && candidateDaysLeft() >= 0 && <div style={{ background: '#FFF3CD', padding: 14, textAlign: 'center', fontWeight: 700 }}>⏰ REMINDER: Your UNLIMITED access expires in {candidateDaysLeft()} days ({candidateSub()?.candidateAccessUntil}). Renew now. <Link to="/pricing"><button className="btn-gold">Renew ₦5,000</button></Link></div>}
@@ -1162,7 +1163,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
         {user?.role === 'employer' && currentEmployer && daysLeft(currentEmployer) <= 7 && daysLeft(currentEmployer) >= 0 && <div style={{ background: '#FFF3CD', padding: 14, textAlign: 'center', fontWeight: 700 }}>⏰ REMINDER: Your access expires in {daysLeft(currentEmployer)} days ({currentEmployer.accessUntil}). Renew now. <Link to="/pricing"><button className="btn-gold">Renew ₦10,000</button></Link></div>}
         {user?.role === 'employer' && currentEmployer && isExpired(currentEmployer) && <div style={{ background: '#FFE5E5', padding: 14, textAlign: 'center', fontWeight: 700 }}>⛔ EXPIRED: Your access expired on {currentEmployer.accessUntil}. <Link to="/pricing"><button className="btn-gold">Renew Now ₦10,000</button></Link></div>}
         <Routes>
-          <Route path="/" element={<><div className="hero"><div><p className="hero-eyebrow">TRUSTED RECRUITMENT • NIGERIA</p><h1>Find The Right Talent.<br />Find The <span>Right Job.</span></h1><p>Verified candidates, verified employers, real jobs in all 36 states + FCT.</p><p className="brand-slogan">{SLOGAN}</p><Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-gold">Browse 120+ Jobs →</button></Link> {user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-navy">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-navy">For Employers - ₦10,000</button></Link>)}<div className="stats"><div className="stat"><b>2,400+</b><br />Candidates</div><div className="stat"><b>350+</b><br />Employers</div><div className="stat"><b>1,200+</b><br />Jobs Filled</div></div></div><div className="hero-img-wrap"><img src="https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800" className="hero-img" alt="JobSkillsNigeria.com" /></div></div><div className="section"><h2>Featured Jobs - Most Recent First</h2>{filteredJobs.slice(0, 3).map(j => <div key={j.id} className="card" style={{ marginBottom: 14 }}><h4>{j.title} - {j.company} {j.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>NEW</span>}</h4><p>{j.location} | {formatNaira(j.salary)}</p><p style={{ fontSize: 14, color: '#6B7280' }}>{j.desc || j.description || ''}</p><button className="btn-gold" onClick={() => handleApplyClick(j)}>Apply Now</button> <Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-navy">View All Jobs</button></Link></div>)}</div><div className="cta-band"><h2>Are you an Employer? Hire verified talent in 7 days.</h2>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-white">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-white">Get Started - ₦10,000 →</button></Link>)}</div></>} />
+          <Route path="/" element={<><div className="hero"><div><p className="hero-eyebrow">TRUSTED RECRUITMENT • NIGERIA</p><h1>Find The Right Talent.<br />Find The <span>Right Job.</span></h1><p>Verified candidates, verified employers, real jobs in all 36 states + FCT.</p><p className="brand-slogan">{SLOGAN}</p><Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-gold">Browse 120+ Jobs →</button></Link> {user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-navy">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-navy">For Employers - ₦10,000</button></Link>)}<div className="stats"><div className="stat"><b>2,400+</b><br />Candidates</div><div className="stat"><b>350+</b><br />Employers</div><div className="stat"><b>1,200+</b><br />Jobs Filled</div></div></div><div className="hero-img-wrap"><img src={HERO_IMAGE_URL} className="hero-img" alt="JobSkillsNigeria.com" /></div></div><div className="section"><h2>Featured Jobs - Most Recent First</h2>{filteredJobs.slice(0, 3).map(j => <div key={j.id} className="card" style={{ marginBottom: 14 }}><h4>{j.title} - {j.company} {j.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>NEW</span>}</h4><p>{j.location} | {formatNaira(j.salary)}</p><p style={{ fontSize: 14, color: '#6B7280' }}>{j.desc || j.description || ''}</p><button className="btn-gold" onClick={() => handleApplyClick(j)}>Apply Now</button> <Link to="/jobs" onClick={() => setJobsPage(1)}><button className="btn-navy">View All Jobs</button></Link></div>)}</div><div className="cta-band"><h2>Are you an Employer? Hire verified talent in 7 days.</h2>{user?.role === 'employer' && currentEmployer?.paid && !isExpired(currentEmployer) ? (<Link to="/login"><button className="btn-white">Go To My Dashboard →</button></Link>) : (<Link to="/pricing"><button className="btn-white">Get Started - ₦10,000 →</button></Link>)}</div></>} />
           <Route path="/about" element={<div className="section"><h2>About JobSkillsNigeria.com</h2><p>JobSkillsNigeria.com is a Nigerian recruitment platform built for speed and trust.</p><p className="brand-slogan">{SLOGAN}</p><h3>Our Mission</h3><p>End job scams in Nigeria. Every job real, every candidate real.</p><ul><li>All candidates verified</li><li>All employers verified</li><li>Candidates get 10 FREE applications, then ₦5,000 for 3 Months Unlimited</li><li>Admin approves every employer</li></ul><div className="card" style={{ background: C.navy, color: 'white', marginTop: 20 }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>📞 Phone / WhatsApp: {CONSULTANT_PHONE}</p><p style={{ margin: '4px 0' }}>✉️ E-mail: {SUPPORT_EMAIL}</p></div></div>} />
           <Route path="/how-it-works" element={<div className="section"><h2>How It Works - 3 Steps</h2><div className="cards"><div className="card"><h4>For Candidates</h4><p>1. Register Free + Verify Email<br />2. Upload CV (old CVs auto-archived)<br />3. Apply 10 FREE, then ₦5,000 for 3 Months Unlimited + Track: Received → Review → Interview → Hired</p></div><div className="card"><h4>For Employers</h4><p>1. Register FREE with NIN / BVN / PVC / Passport - Listed FREE<br />2. Pay ₦10,000 + Admin Approves You<br />3. Post Jobs, View CV Only, Invite or Reject</p></div><div className="card"><h4>For Admin</h4><p>1. Approve Paid Employers Only<br />2. Manage records (Super Admin can Delete)<br />3. Bulk Email (Super Admin Only)</p></div></div></div>} />
           <Route path="/jobs" element={<div className="section"><h2>Latest Jobs - {filteredJobs.length} Jobs - Most Recent First - Page {jobsPage} of {Math.max(1, Math.ceil(filteredJobs.length / JOBS_PER_PAGE))}</h2><input placeholder="🔍 Search jobs..." value={jobSearch} onChange={e => setJobSearch(e.target.value)} /><br />{filteredJobs.slice((jobsPage - 1) * JOBS_PER_PAGE, jobsPage * JOBS_PER_PAGE).map(j => <div key={j.id} className="card" style={{ marginBottom: 14 }}><h4>{j.title} - {j.company} {j.isNew && <span style={{ background: '#D4AF37', color: 'white', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>NEW</span>}</h4><p>{j.location} | {formatNaira(j.salary)}</p><p style={{ fontSize: 14, color: '#6B7280' }}>{j.desc || j.description || ''}</p><button className="btn-gold" onClick={() => handleApplyClick(j)}>Apply Now</button></div>)} {filteredJobs.length === 0 && <div className="card"><h4>No jobs found for "{jobSearch}"</h4><button className="btn-navy" onClick={() => setJobSearch('')}>Show All Jobs</button></div>}{filteredJobs.length > 0 && (<><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 16, alignItems: 'center' }}><button className="btn-navy" disabled={jobsPage === 1} onClick={() => setJobsPage(p => Math.max(1, p - 1))}>← Prev</button>{Array.from({ length: Math.ceil(filteredJobs.length / JOBS_PER_PAGE) }, (_, i) => i + 1).slice(Math.max(0, jobsPage - 3), Math.min(Math.ceil(filteredJobs.length / JOBS_PER_PAGE), jobsPage + 2)).map(n => <button key={n} onClick={() => setJobsPage(n)} style={{ background: n === jobsPage ? '#D4AF37' : '#0A1F44', color: 'white', border: 'none', padding: '10px 14px', borderRadius: 8, fontWeight: 700 }}>{n}</button>)}<button className="btn-navy" disabled={jobsPage >= Math.ceil(filteredJobs.length / JOBS_PER_PAGE)} onClick={() => setJobsPage(p => p + 1)}>Next →</button></div><p style={{ textAlign: 'center', fontSize: 13, color: '#6B7280' }}>Showing {(jobsPage - 1) * JOBS_PER_PAGE + 1} - {Math.min(jobsPage * JOBS_PER_PAGE, filteredJobs.length)} of {filteredJobs.length} jobs</p></>)}</div>} />
@@ -1383,4 +1384,3 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
 );
 }
 export default App;
-
