@@ -204,6 +204,7 @@ function ClaimPage({ jasperInvites, setJasperInvites, outbox, setOutbox }) {
 // PART 2 / 6 - AdminCandidatePage + EmployerCVPage + TrackAdminPages
 // JobSkillsNigeria.com - Gold #D4AF37 | Navy #0A1F44 | Green #0E7A3E
 
+function TrackPageViews({ user, onVisit }) { const loc = useLocation(); const lastRef = useRef(''); useEffect(() => { if (loc.pathname === lastRef.current) return; lastRef.current = loc.pathname; if (onVisit) onVisit({ page: loc.pathname, viewer: user ? user.name + ' (' + (user.email || '') + ') - ' + (user.role || '') : 'Guest - Not Logged In', viewerEmail: user?.email || '', viewerRole: user?.role || 'guest', viewedAt: new Date().toLocaleString() }); }, [loc.pathname, user?.email]); return null; }
 function TrackAdminPages({ user, onVisit }) {
   const loc = useLocation();
   const lastPageRef = useRef('');
@@ -439,7 +440,7 @@ function App() {
   // ===== ARCHIVE BACKUP - END =====
 
  
-const [editMyProfile, setEditMyProfile] = useState(null); const [cvDeleteConfirm, setCvDeleteConfirm] = useState(null);
+const [editMyProfile, setEditMyProfile] = useState(null); const [pageViews, setPageViews] = useState(() => loadDB('jobskillsnigeria_page_views', [])); const [pageViewCounts, setPageViewCounts] = useState(() => loadDB('jobskillsnigeria_page_view_counts', {})); const [cvDeleteConfirm, setCvDeleteConfirm] = useState(null);
 const [candidateEditHistory, setCandidateEditHistory] = useState(() => loadDB('jobskillsnigeria_candidate_edit_history', []));
 const [candidateLoginLogs, setCandidateLoginLogs] = useState(() => loadDB('jobskillsnigeria_candidate_logins', []));
 
@@ -498,7 +499,7 @@ const [candidateLoginLogs, setCandidateLoginLogs] = useState(() => loadDB('jobsk
   useEffect(() => { saveDB('jobskillsnigeria_job_edit_history', jobEditHistory); }, [jobEditHistory]);
   useEffect(() => { saveDB('jobskillsnigeria_archive_backups', archiveBackupLogs); }, [archiveBackupLogs]);
   useEffect(() => { saveDB('jobskillsnigeria_last_archive_backup', lastArchiveBackupAt); }, [lastArchiveBackupAt]);
-  useEffect(() => { saveDB('jobskillsnigeria_candidate_edit_history', candidateEditHistory); }, [candidateEditHistory]);
+  useEffect(() => { saveDB('jobskillsnigeria_candidate_edit_history', candidateEditHistory); }, [candidateEditHistory]); useEffect(() => { saveDB('jobskillsnigeria_page_views', pageViews); }, [pageViews]); useEffect(() => { saveDB('jobskillsnigeria_page_view_counts', pageViewCounts); }, [pageViewCounts]);
 useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs); }, [candidateLoginLogs]);
   // ===== EFFECTS - SAVE TO LOCALSTORAGE END =====
 
@@ -506,7 +507,7 @@ useEffect(() => { saveDB('jobskillsnigeria_candidate_logins', candidateLoginLogs
 
   // ===== EFFECT - AUTO LOG ADMIN LOGIN / LOGOUT BEGIN =====
   useEffect(() => { const prev = prevUserRef.current; if (!prev && user && user.role === 'admin') { setLoginLogs(l => [...l, { id: Date.now(), name: user.name, email: user.email, role: user.role, loginAt: new Date().toLocaleString(), logoutAt: '' }]); } if (prev && !user && prev.role === 'admin') { setLoginLogs(l => { const copy = [...l]; for (let i = copy.length - 1; i >= 0; i--) { if ((copy[i].email || '').toLowerCase() === (prev.email || '').toLowerCase() && !copy[i].logoutAt) { copy[i] = { ...copy[i], logoutAt: new Date().toLocaleString() }; break; } } return copy; }); } prevUserRef.current = user; }, [user]);
-  const logAdminPage = (visit) => { setAdminPageLogs(prev => [...prev, { id: Date.now() + Math.random(), ...visit }]); };
+  const logAdminPage = (visit) => { setAdminPageLogs(prev => [...prev, { id: Date.now() + Math.random(), ...visit }]); }; const logPageView = (visit) => { setPageViews(prev => [{ id: Date.now() + Math.random(), ...visit }, ...(prev || [])]); setPageViewCounts(prev => ({ ...(prev || {}), [visit.page]: ((prev || {})[visit.page] || 0) + 1 })); };
   useEffect(() => { setJobsPage(1); }, [jobSearch]);
   useEffect(() => { if (user && user.role === 'candidate') { setCandidateLoginLogs(prev => [{ candidateName: user.name, candidateEmail: user.email, candidateId: user.candidateId || '', loginAt: new Date().toLocaleString() }, ...(prev || [])]); } }, [user?.email]);
   // ===== EFFECT - AUTO LOG ADMIN LOGIN / LOGOUT END =====
@@ -1158,7 +1159,7 @@ const toggleSuspendEmployer = (emp) => {
     <Router>
       <EmailQueueRunner />
 
-      <TrackAdminPages user={user} onVisit={logAdminPage} />
+      <TrackPageViews user={user} onVisit={logPageView} /> 
       {pageError ? ErrorPage : showPayment ? PaymentPage : (<>
         <div className="top-strip"><span>📞 {CONSULTANT_PHONE} | WhatsApp Same</span><span>✉️ {SUPPORT_EMAIL}</span><span>📍 Lagos, Nigeria | {CONSULTANT_NAME}</span></div>
         <nav className="main-nav"><Link to="/" className="logo" onClick={() => setMobileMenuOpen(false)}><img src="/logo-jobskillsnigeria.png" alt="JobSkillsNigeria.com" className="logo-img" /><span className="logo-text"><span className="logo-name">JobSkillsNigeria<span>.com</span></span><span className="logo-tag">JOB SKILLS IN NIGERIA</span><span className="brand-slogan">...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today!</span></span></Link><div className="nav-right"><button className="mobile-menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? "Close Menu" : "Menu"} </button><div className={`nav-links ${mobileMenuOpen ? "mobile-open" : "mobile-closed"}`}><Link to="/" onClick={() => setMobileMenuOpen(false)}>Home</Link><Link to="/about" onClick={() => setMobileMenuOpen(false)}>About</Link><Link to="/how-it-works" onClick={() => setMobileMenuOpen(false)}>How It Works</Link><Link to="/jobs" onClick={() => { setJobsPage(1); setMobileMenuOpen(false); }}>Jobs</Link><Link to="/candidates-page" onClick={() => setMobileMenuOpen(false)}>For Candidates</Link><Link to="/employers-page" onClick={() => setMobileMenuOpen(false)}>For Employers</Link><Link to="/pricing" onClick={() => setMobileMenuOpen(false)}>Pricing</Link><Link to="/faq" onClick={() => setMobileMenuOpen(false)}>FAQ</Link><Link to="/contact" onClick={() => setMobileMenuOpen(false)}>Contact Us</Link>{isSuperAdmin && <Link to="/jasper" onClick={() => setMobileMenuOpen(false)}>Jasper</Link>}{isSuperAdmin && <Link to="/change-super-password" onClick={() => setMobileMenuOpen(false)}>Change Password</Link>}</div><div className="nav-login-row">{user ? <button onClick={() => setUser(null)}>Logout ({user.name} {isSuperAdmin ? "SUPER ADMIN" : ""})</button> : <Link to="/login"><button>Login / Register</button></Link>}</div></div></nav>
@@ -1350,7 +1351,7 @@ const toggleSuspendEmployer = (emp) => {
     </div>
     <h3>🗄️ Archive - Deleted Posts Are KEPT Here As Proof</h3>
     <p style={{ fontSize: 13, color: '#DC3545', fontWeight: 700 }}>Nothing here is truly erased. If an employer scams someone, this is your evidence - full original post, who posted it, when, and when it was deleted.</p>
-    <h4>Deleted Jobs - {(jobArchive || []).length}</h4>
+    <h4>📊 Site Views Per Page - Every Single View Recorded</h4><table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Page</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Total Views</th></tr></thead><tbody>{Object.entries(pageViewCounts || {}).map(([p, n]) => (<tr key={p}><td style={{ border: '1px solid #DDD', padding: 8 }}>{p}</td><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{n}</b></td></tr>))}</tbody></table><p style={{ fontSize: 13, color: '#6B7280' }}>Latest views: {(pageViews || []).slice(0, 5).map(v => v.page + ' by ' + v.viewer + ' at ' + v.viewedAt).join(' | ')}</p><h4>Deleted Jobs - {(jobArchive || []).length}</h4>
     <table style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Job / Original Post</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Company / Who Posted</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Posted / Deleted</th><th style={{ border: '1px solid #DDD', padding: 8, textAlign: 'left' }}>Deleted By</th></tr></thead><tbody>
     {(jobArchive || []).slice((adminPage - 1) * 25, adminPage * 25).map((j, i) => (<tr key={i}><td style={{ border: '1px solid #DDD', padding: 8 }}><b>{j.title}</b><br />{j.location} - {j.salary}<br /><span style={{ fontSize: 12, color: '#333' }}>{j.desc || j.description || ''}</span></td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.company}<br />{j.employerEmail}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>Posted: {j.date || '-'}<br />Deleted: {j.archivedAt || '-'}</td><td style={{ border: '1px solid #DDD', padding: 8 }}>{j.archivedBy || '-'}</td></tr>))}
     </tbody></table>
