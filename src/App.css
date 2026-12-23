@@ -1,16 +1,24 @@
 /* ============================================ */
-/* JobSkillsNigeria.com - BRAND COLORS */
-/* Logo: Navy #0A1F44 | Gold #D4AF37 | Green #0E7A3E */
+/* JobSkillsNigeria.com - App.css - MERGED - ONE FILE FOR BOTH */
+/* Desktop = Online version | Mobile = Dropdown + Centred */
+/* BRAND: Navy #0A1F44 | Gold #D4AF37 | Green #0E7A3E */
 /* Slogan: ...displaying genuine opportunities for Skilled job Seekers and Professional Employers of labour in Nigeria today! */
 /* ============================================ */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+
 :root{ --navy:#0A1F44; --gold:#D4AF37; --gold-dark:#B8962E; --green:#0E7A3E; --light:#F7F8FA; }
+
+/* //***BRAND - SLOGAN + TAGS*** */
 .brand-slogan{font-size:11px;color:#0A1F44;font-weight:600;font-style:italic;margin:2px 0 0;line-height:1.35;max-width:520px}
 .logo-tagline{font-size:12px;color:#0A1F44;font-weight:700;letter-spacing:1px;text-transform:uppercase}
 .badge-genuine{background:#0E7A3E;color:#fff;padding:4px 10px;border-radius:20px;font-size:13px;font-weight:700}
 .badge-gold{background:#D4AF37;color:#0A1F44;padding:4px 10px;border-radius:20px;font-size:13px;font-weight:700}
+
+/* //***BUTTONS*** */
 .btn-green{background:#0E7A3E;color:#fff;border:none;padding:12px 20px;border-radius:4px;font-weight:700;cursor:pointer;font-size:18px}
 .btn-green:hover{background:#0A5E2F}
+
+/* //***BASE*** */
 *{box-sizing:border-box}
 body{margin:0;font-family:'Inter',Arial,sans-serif;background:#F7F8FA;font-size:18px;line-height:1.6;color:#333}
 h1{font-size:44px;line-height:1.2;font-weight:900;color:#0A1F44}
@@ -19,10 +27,12 @@ h3{font-size:24px;font-weight:700;color:#0A1F44}
 h4{font-size:20px;font-weight:700;color:#0A1F44}
 p,li,button,input,select,textarea{font-size:18px}
 a{color:#D4AF37}
+
+/* //***TOP STRIP - DESKTOP ONLY*** */
 .top-strip{background:#0A1F44;color:#fff;padding:8px 5%;display:flex;gap:28px;justify-content:flex-end;font-size:14px;flex-wrap:wrap}
 .top-strip span{font-size:14px;opacity:.9}
 
-/* ===== HEADER - Logo + Name Aligned With Menu ===== */
+/* //***HEADER - DESKTOP: Logo left, Menu row right*** */
 nav, .main-nav{background:#fff;color:#0A1F44;padding:12px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:20px;position:sticky;top:0;z-index:99;border-bottom:1px solid #E8E8E8;box-shadow:0 2px 10px rgba(0,0,0,.04)}
 .logo{font-size:26px;font-weight:900;display:flex;align-items:center;gap:14px;color:#0A1F44;text-decoration:none;flex-shrink:0}
 .logo span{color:#D4AF37}
@@ -42,6 +52,8 @@ nav, .main-nav{background:#fff;color:#0A1F44;padding:12px 5%;display:flex;justif
 .btn-outline{background:#fff;color:#0A1F44;border:1px solid #0A1F44;padding:11px 16px;border-radius:4px;font-weight:700;cursor:pointer}
 .btn-danger{background:#DC3545;color:#fff;border:none;padding:10px 16px;border-radius:4px;font-weight:700;cursor:pointer;margin-left:6px}
 .btn-dark{background:#0A1F44;color:#fff;border:none;padding:10px 16px;border-radius:4px;font-weight:700;cursor:pointer}
+
+/* //***HERO - DESKTOP: Text left, Handshake right*** */
 .hero{display:flex;gap:30px;padding:50px 5%;align-items:center;background:#fff;color:#333;flex-wrap:wrap;border-bottom:1px solid #E8E8E8}
 .hero>div{flex:1;min-width:300px}
 .hero h1 span{color:#D4AF37}
@@ -49,14 +61,20 @@ nav, .main-nav{background:#fff;color:#0A1F44;padding:12px 5%;display:flex;justif
 .hero-logo{width:110px;height:auto;object-fit:contain;margin-bottom:12px;display:block}
 .hero-img-wrap{flex:1;min-width:300px;max-width:600px}
 .hero-img{width:100%;height:auto;max-height:420px;object-fit:cover;border-radius:8px;display:block}
+
+/* //***SECTIONS + CARDS*** */
 .section{padding:44px 5%}
 .section-sub{color:#6B7280;margin-top:-8px}
 .cards{display:flex;gap:20px;flex-wrap:wrap}
 .card{background:#fff;padding:22px;border-radius:8px;flex:1;min-width:280px;border:1px solid #E8E8E8;box-shadow:0 2px 8px rgba(0,0,0,.03)}
 .card h4{border-left:4px solid #0E7A3E;padding-left:10px}
+
+/* //***FORMS*** */
 input,select,textarea{width:100%;padding:14px;border:1px solid #D1D5DB;border-radius:4px;margin:9px 0;font-size:18px;font-family:'Inter',sans-serif;background:#fff}
 input:focus,select:focus,textarea:focus{outline:2px solid #D4AF37;border-color:#D4AF37}
 .login-box{background:#fff;max-width:520px;margin:30px auto;padding:28px;border-radius:8px;border:1px solid #E8E8E8;box-shadow:0 4px 20px rgba(0,0,0,.06)}
+
+/* //***STATS + CTA + FOOTER*** */
 .stat{background:#F7F8FA;padding:18px 22px;border-radius:8px;text-align:center;min-width:120px;border:1px solid #E8E8E8;color:#0A1F44}
 .stat b{color:#D4AF37;font-size:22px}
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:20px}
@@ -65,7 +83,16 @@ input:focus,select:focus,textarea:focus{outline:2px solid #D4AF37;border-color:#
 footer{background:#0A1F44;color:#fff;text-align:center;padding:34px}
 footer a{color:#fff} footer h3 span{color:#D4AF37}
 
-/* ===== RESPONSIVE - Tablet ===== */
+/* //***DESKTOP GUARD - Menu ALWAYS visible on desktop, hamburger NEVER*** */
+/* //***This fixes the bug where menu was hidden on localhost desktop*** */
+@media(min-width:769px){
+  .mobile-menu-btn{ display:none !important; }
+  .nav-links{ display:flex !important; }
+  .nav-links.mobile-closed{ display:flex !important; }
+  .nav-links.mobile-open{ display:flex !important; }
+}
+
+/* //***RESPONSIVE - Tablet - 900px*** */
 @media(max-width:900px){
   h1{font-size:34px} h2{font-size:27px} body{font-size:17px}
   nav, .main-nav{flex-direction:column;align-items:center;text-align:center;flex-wrap:wrap;padding:14px 5%}
@@ -80,7 +107,7 @@ footer a{color:#fff} footer h3 span{color:#D4AF37}
   .stats{justify-content:center}
 }
 
-/* ===== RESPONSIVE - Mobile ===== */
+/* //***RESPONSIVE - Mobile Small - 520px*** */
 @media(max-width:520px){
   .hero-img{max-height:240px}
   .logo-img{width:72px;height:72px}
@@ -91,79 +118,54 @@ footer a{color:#fff} footer h3 span{color:#D4AF37}
   .hero-logo{width:85px}
 }
 
-/* ============================================ */
-/* MOBILE ONLY FIX - Laptop / Desktop untouched */
-/* Logo at top, contact bar HIDDEN, menu = swipe row, NO dropdown */
-/* ============================================ */
+/* //***===================================================================*** */
+/* //***MOBILE ONLY - 768px - ONE BLOCK ONLY - DROPDOWN + CENTRED*** */
+/* //***Swipe-row from GitHub is DELETED - never use it again*** */
+/* //***MUST BE LAST IN FILE, SO IT WINS*** */
+/* //***===================================================================*** */
+.mobile-menu-btn{ display:none; }
+
 @media(max-width:768px){
-  #root > div, .App{
-    display:flex !important;
-    flex-direction:column !important;
-  }
+  /* //***1. PAGE ORDER - Nav first, rest after*** */
+  #root > div, .App{ display:flex !important; flex-direction:column !important; }
   #root > div > *, .App > *{ order:3; width:100%; }
+  nav, .main-nav{ order:1 !important; position:relative !important; flex-direction:column !important; align-items:center !important; justify-content:center !important; text-align:center !important; padding:12px 5% 8px !important; flex-wrap:nowrap !important; }
 
-  /* 1. LOGO + MENU FIRST on mobile */
-  nav, .main-nav{
-    order:1 !important;
-    position:relative !important;
-    flex-direction:column !important;
-    align-items:center !important;
-    text-align:center !important;
-    padding:12px 5% 8px !important;
-    flex-wrap:nowrap !important;
-  }
+  /* //***2. TOP STRIP - HIDDEN ON MOBILE*** */
+  .top-strip, #root div.top-strip, div.top-strip{ display:none !important; visibility:hidden !important; height:0 !important; padding:0 !important; margin:0 !important; overflow:hidden !important; }
 
-  /* 2. CONTACT BAR - HIDDEN COMPLETELY on mobile */
-  .top-strip{
-    display:none !important;
-  }
+  /* //***3. LOGO - CENTRED, Image on top, Text below, Centred*** */
+  .logo{ flex-direction:column !important; align-items:center !important; justify-content:center !important; text-align:center !important; margin:0 auto !important; gap:6px !important; }
+  .logo-text{ align-items:center !important; text-align:center !important; }
+  .brand-slogan{ text-align:center !important; margin:4px auto 0 !important; }
 
-  /* 3. MENU - NEVER a dropdown, always visible as swipe row */
-  .hamburger, .menu-toggle, button.menu-toggle,
-  .mobile-menu-btn, .nav-toggle{
-    display:none !important;
-  }
-  .nav-right{
-    align-items:center !important;
-    width:100% !important;
-    flex:none !important;
-  }
-  .nav-links{
-    display:flex !important;
-    flex-direction:row !important;
-    flex-wrap:nowrap !important;
-    overflow-x:auto !important;
-    white-space:nowrap !important;
-    justify-content:flex-start !important;
-    gap:4px !important;
-    width:100% !important;
-    padding:8px 0 2px !important;
-    -webkit-overflow-scrolling:touch;
-    scrollbar-width:none;
-  }
-  .nav-links::-webkit-scrollbar{ display:none; }
-  .nav-links a{
-    flex-shrink:0 !important;
-    font-size:14px !important;
-    margin:0 8px !important;
-  }
-  .nav-login-row{
-    display:flex !important;
-    justify-content:center !important;
-    flex-wrap:wrap !important;
-    gap:8px !important;
-  }
-}
+  /* //***4. HAMBURGER - NAVY, CENTRED, SHOWS ONLY ON MOBILE*** */
+  .mobile-menu-btn{ display:flex !important; align-items:center; justify-content:center; gap:8px; width:100% !important; max-width:320px !important; margin:10px auto 0 !important; padding:11px !important; background:#0A1F44 !important; color:#fff !important; border:none !important; border-radius:8px !important; font-size:16px !important; font-weight:700 !important; cursor:pointer !important; }
+  .nav-right{ align-items:center !important; width:100% !important; flex:none !important; }
 
-/* FINAL OVERRIDE - hide top bar on mobile, must be last */
-@media(max-width:768px){
-  #root div.top-strip,
-  div.top-strip{
-    display:none !important;
-    visibility:hidden !important;
-    height:0 !important;
-    padding:0 !important;
-    margin:0 !important;
-    overflow:hidden !important;
-  }
+  /* //***5. MENU CLOSED - HIDDEN (Mobile only)*** */
+  .nav-links.mobile-closed{ display:none !important; }
+
+  /* //***6. MENU OPEN - DROPDOWN, STACKED, CENTRED*** */
+  .nav-links.mobile-open{ display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; overflow:visible !important; white-space:normal !important; justify-content:center !important; align-items:center !important; gap:0 !important; width:100% !important; max-width:320px !important; margin:10px auto 0 !important; padding:0 !important; background:#fff !important; border:1px solid #E8E8E8 !important; border-radius:8px !important; box-shadow:0 4px 16px rgba(0,0,0,.08) !important; }
+  .nav-links.mobile-open a{ display:block !important; width:100% !important; flex-shrink:1 !important; text-align:center !important; padding:11px 10px !important; margin:0 !important; font-size:15px !important; border-bottom:1px solid #F0F0F0 !important; }
+  .nav-links.mobile-open a:last-child{ border-bottom:none !important; }
+
+  /* //***7. LOGIN BUTTON - NAVY, CENTRED*** */
+  .nav-login-row{ display:flex !important; justify-content:center !important; flex-wrap:wrap !important; gap:8px !important; }
+  .nav-login-row button{ background:#0A1F44 !important; color:#fff !important; width:100% !important; max-width:320px !important; margin:10px auto 0 !important; }
+
+  /* //***8. HERO + EVERYTHING - CENTRED ON MOBILE*** */
+  body, #root, .App{ text-align:center !important; }
+  .hero{ flex-direction:column !important; align-items:center !important; justify-content:center !important; text-align:center !important; padding:30px 5% !important; }
+  .hero > div{ width:100% !important; display:flex !important; flex-direction:column !important; align-items:center !important; text-align:center !important; }
+  .hero h1, .hero p, .hero-eyebrow{ text-align:center !important; margin-left:auto !important; margin-right:auto !important; }
+  .hero > div > div{ display:flex !important; flex-wrap:wrap !important; justify-content:center !important; align-items:center !important; gap:12px !important; width:100% !important; }
+  .stats{ display:flex !important; flex-wrap:wrap !important; justify-content:center !important; align-items:center !important; gap:12px !important; width:100% !important; margin:20px auto 0 !important; }
+  .stat{ text-align:center !important; margin:0 !important; }
+  .hero-img-wrap{ width:100% !important; max-width:600px !important; margin:20px auto 0 !important; display:flex !important; justify-content:center !important; }
+  .hero-img{ margin:0 auto !important; display:block !important; }
+  .section{ text-align:center !important; }
+  .card{ text-align:center !important; margin-left:auto !important; margin-right:auto !important; }
+  .cta-band{ flex-direction:column !important; align-items:center !important; text-align:center !important; }
 }
