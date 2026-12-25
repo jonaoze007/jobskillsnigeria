@@ -37,7 +37,7 @@ const CONSULTANT_NAME = 'Jbryan Consulting & Co';
 const CONSULTANT_TITLE = 'JobSkillsNigeria Official Consultant';
 const CONSULTANT_PHONE = '+234 813 7834 328';
 const CONSULTANT_WHATSAPP = '+234 813 7834 328';
-const CONSULTANT_URL = 'https://jbryanconsultingco.services';
+const CONSULTANT_WHATSAPP_LINK = 'https://wa.me/2348137834328?text=' + encodeURIComponent('Hello Jbryan Consulting & Co, I am contacting you from JobSkillsNigeria.com');
 
 // CORRECTED: Newest jobs first - FIXED sort bug. OLD: (a - b.id || 0) = NaN, broke sort. NEW: (a.createdAt || a.id || 0)
 const sortJobsNewestFirst = (list) => [...(list || [])].sort((a, b) => (b.createdAt || b.id || 0) - (a.createdAt || a.id || 0));
@@ -139,7 +139,10 @@ function ApplyPage({ jobs, user, onSubmit }) {
 function ContactPage({ outbox, setOutbox }) {
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
-  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><b>{CONSULTANT_NAME}</b></p><p style={{ margin: '4px 0' }}>?? Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p><p style={{ margin: '4px 0' }}>?? E-mail: <b>{SUPPORT_EMAIL}</b></p><p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>? Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message ?</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\\n\\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message ?'}</button></form>)}</div>);
+  return (<div className="section"><h2>Contact Us</h2><div className="card" style={{ background: C.navy, color: 'white' }}><h3 style={{ color: C.gold, marginTop: 0 }}>{CONSULTANT_TITLE}</h3><p style={{ margin: '4px 0' }}><a href={CONSULTANT_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" style={{ color: 'white', fontWeight: 700, textDecoration: 'underline' }}>{CONSULTANT_NAME}</a></p>
+<p style={{ margin: '4px 0' }}>&#128222; Phone / WhatsApp: <b>{CONSULTANT_PHONE}</b></p>
+<p style={{ margin: '4px 0' }}>&#9993; E-mail: <b>{SUPPORT_EMAIL}</b></p>
+<p style={{ fontSize: 13, opacity: 0.8 }}>All support emails go to our official Support inbox.</p></div>{sent ? (<div className="card" style={{ borderLeft: '5px solid #0E7A3E', marginTop: 20 }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>? Message Sent!</h3><p>Thank you! Your message has been sent to {SUPPORT_EMAIL}. We reply within 24 hours.</p><button className="btn-navy" onClick={() => setSent(false)}>Send Another Message ?</button></div>) : (<form onSubmit={async e => { e.preventDefault(); setSending(true); const n = e.target[0].value; const em = e.target[1].value; const msg = e.target[2].value; try { await fetch(API + '/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, email: em, message: msg, to: SUPPORT_EMAIL }) }); } catch (err) { console.log(err); } await sendEmail(SUPPORT_EMAIL, 'Contact Form - From ' + n, 'From: ' + n + ' (' + em + ')\\n\\n' + msg, outbox, setOutbox); setSending(false); setSent(true); e.target.reset(); }}><input required placeholder="Full Name *" /><input required placeholder="Email *" /><textarea required placeholder="Your Message *" rows={5} /><button className="btn-gold" style={{ width: '100%' }} disabled={sending}>{sending ? 'Sending...' : 'Send Message ?'}</button></form>)}</div>);
 }
 // PHASE 1 ===== JASPER - AUTO MARKETING (LEGAL: FIND -> INVITE -> CLAIM) =====
 const JASPER_ALERT_WHATSAPP = '+234 813 7834 328'; // Change to your alert number
@@ -1383,7 +1386,7 @@ const toggleSuspendEmployer = (emp) => {
 
 <footer style={{ textAlign: 'center', padding: 20, fontSize: 13, color: '#6B7280' }}>
   <b>JobSkillsNigeria.com</b> - {SLOGAN}<br />
-  {CONSULTANT_TITLE} - <a href={CONSULTANT_URL} target="_blank" rel="noopener noreferrer" style={{ color: '#0A1F44', fontWeight: 700, textDecoration: 'underline' }}>{CONSULTANT_NAME}</a> | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}<br />
+  {CONSULTANT_TITLE} - <a href={CONSULTANT_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" style={{ color: '#0E7A3E', fontWeight: 700, textDecoration: 'underline' }}>{CONSULTANT_NAME}</a> | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}<br />
   Note: All funds received are non-refundable.
 </footer>
 {successMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>✅ Success</h3><p>{successMsg}</p><button className="btn-navy" onClick={() => setSuccessMsg('')}>OK</button></div></div>)}
