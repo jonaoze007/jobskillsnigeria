@@ -37,6 +37,7 @@ const CONSULTANT_NAME = 'Jbryan Consulting & Co';
 const CONSULTANT_TITLE = 'JobSkillsNigeria Official Consultant';
 const CONSULTANT_PHONE = '+234 813 7834 328';
 const CONSULTANT_WHATSAPP = '+234 813 7834 328';
+const CONSULTANT_URL = 'https://jbryanconsultingco.services';
 
 // CORRECTED: Newest jobs first - FIXED sort bug. OLD: (a - b.id || 0) = NaN, broke sort. NEW: (a.createdAt || a.id || 0)
 const sortJobsNewestFirst = (list) => [...(list || [])].sort((a, b) => (b.createdAt || b.id || 0) - (a.createdAt || a.id || 0));
@@ -1382,7 +1383,7 @@ const toggleSuspendEmployer = (emp) => {
 
 <footer style={{ textAlign: 'center', padding: 20, fontSize: 13, color: '#6B7280' }}>
   <b>JobSkillsNigeria.com</b> - {SLOGAN}<br />
-  {CONSULTANT_TITLE} - {CONSULTANT_NAME} | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}<br />
+  {CONSULTANT_TITLE} - <a href={CONSULTANT_URL} target="_blank" rel="noopener noreferrer" style={{ color: '#0A1F44', fontWeight: 700, textDecoration: 'underline' }}>{CONSULTANT_NAME}</a> | {SUPPORT_EMAIL} | {CONSULTANT_PHONE}<br />
   Note: All funds received are non-refundable.
 </footer>
 {successMsg && (<div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}><div style={{ background: '#FFF', padding: 24, borderRadius: 12, maxWidth: 420, width: '90%' }}><h3 style={{ color: '#0E7A3E', marginTop: 0 }}>✅ Success</h3><p>{successMsg}</p><button className="btn-navy" onClick={() => setSuccessMsg('')}>OK</button></div></div>)}
